@@ -42,6 +42,7 @@ const D = {
   'reason.reduced': ['Carichi ridotti', 'Reduced loads'], 'reason.time': ['Tempo', 'Time'], 'reason.other': ['Altro', 'Other'],
   'note': ['Nota (facoltativa)', 'Note (optional)'], 'save': ['Salva', 'Save'], 'skip': ['Salta', 'Skip'], 'close': ['Chiudi', 'Close'],
   'total': ['{a}–{b} totali', '{a}–{b} total'], 'topset': ['top set', 'top set'], 'backoff': ['al {p}% della top set', 'at {p}% of the top set'],
+  'part.top': ['Top set', 'Top set'], 'part.work': ['Serie di lavoro', 'Working sets'], 'weight.rpe': ['Peso a @{rpe} (kg)', 'Weight at @{rpe} (kg)'], 'backoff.of': ['al {p}% di {kg} kg', 'at {p}% of {kg} kg'],
   'weight': ['Peso (kg)', 'Weight (kg)'], 'last': ['ultimo {kg} kg', 'last {kg} kg'], 'sheet': ['scheda: {kg} kg', 'sheet: {kg} kg'],
   'needTop': ['Inserisci il peso della top set', 'Enter the top set weight'],
   'test.result': ['Risultato (kg)', 'Result (kg)'], 'test.use': ['Usa come massimale', 'Use as max'], 'test.used': ['Massimale aggiornato', 'Max updated'],

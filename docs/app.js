@@ -106,18 +106,19 @@ function partRows({week, id, parts, lift, sheetKg, sheetText}) {
   const topIndex = parts.findIndex(p => p.role === 'top');
   const topKg = topIndex >= 0 ? weights[topIndex] ?? null : null;
   return parts.map((p, i) => {
-    const row = {text: partText(p), i};
+    const row = {text: partText(p), i, tag: p.role === 'top' ? t('part.top') : p.role === 'back-off' ? t('part.work') : null};
     if (p.percent != null && lift && db.maxes?.[lift]) Object.assign(row, {kg: kgFor(db.maxes[lift].kg, p.percent, db.settings.step), note: `${fmt(p.percent)}%`});
     else if (p.relPercent != null) {
-      if (topKg != null) Object.assign(row, {kg: roundTo(topKg * p.relPercent / 100, db.settings.step), note: t('backoff', {p: fmt(p.relPercent)})});
+      if (topKg != null) Object.assign(row, {kg: roundTo(topKg * p.relPercent / 100, db.settings.step), note: t('backoff.of', {p: fmt(p.relPercent), kg: fmt(topKg)})});
       else Object.assign(row, {note: t('needTop')});
     } else {
       const hints = [];
       const last = lastWeight(week, id, i);
-      if (sheetText) hints.push(t('sheetText', {text: sheetText}));
+      if (p.rpe != null && p.weightKg != null) hints.push(t('sheet', {kg: fmt(p.weightKg)}));
+      else if (sheetText) hints.push(t('sheetText', {text: sheetText}));
       else if (sheetKg != null) hints.push(t('sheet', {kg: fmt(sheetKg)}));
       if (last != null) hints.push(t('last', {kg: fmt(last)}));
-      Object.assign(row, {input: true, value: weights[i] ?? '', hint: hints.join(' · ')});
+      Object.assign(row, {input: true, label: p.rpe != null ? t('weight.rpe', {rpe: fmt(p.rpe)}) : t('weight'), value: weights[i] ?? '', hint: hints.join(' · ')});
       if (isBb() && last != null && weights[i] != null) {
         const diff = weights[i] - last;
         row.delta = diff > 0 ? `▲ +${fmt(diff)} kg` : diff < 0 ? `▼ ${fmt(diff)} kg` : `＝ ${t('delta.same')}`;
@@ -129,8 +130,8 @@ function partRows({week, id, parts, lift, sheetKg, sheetText}) {
 
 function rowHtml(row, week, id) {
   const value = row.kg != null ? `<b class="kg">${fmt(row.kg)} kg</b>` : '';
-  const input = row.input ? `<label class="weight"><span>${t('weight')}</span><input inputmode="decimal" data-act="weight" data-week="${week}" data-id="${esc(id)}" data-part="${row.i}" value="${esc(row.value === '' ? '' : fmt(row.value))}" placeholder="${esc(row.hint || '0')}" enterkeyhint="done"></label>${row.delta ? `<small class="delta">${esc(row.delta)}</small>` : ''}` : '';
-  return `<li><div class="part"><span>${esc(row.text)}</span>${value}</div>${row.note ? `<small>${esc(row.note)}</small>` : ''}${input}</li>`;
+  const input = row.input ? `<label class="weight"><span>${esc(row.label ?? t('weight'))}</span><input inputmode="decimal" data-act="weight" data-week="${week}" data-id="${esc(id)}" data-part="${row.i}" value="${esc(row.value === '' ? '' : fmt(row.value))}" placeholder="${esc(row.hint || '0')}" enterkeyhint="done"></label>${row.delta ? `<small class="delta">${esc(row.delta)}</small>` : ''}` : '';
+  return `<li>${row.tag ? `<small class="tag">${esc(row.tag)}</small>` : ''}<div class="part"><span>${esc(row.text)}</span>${value}</div>${row.note ? `<small>${esc(row.note)}</small>` : ''}${input}</li>`;
 }
 
 function rateHtml(week, id) {
@@ -381,7 +382,7 @@ function buildLogs(program, withColors) {
   for (const w of program.weeks) for (const c of Object.values(w.cells)) {
     const entry = {}, weights = {};
     if (withColors && c.rating) { entry.rating = c.rating; entry.source = 'import'; }
-    (c.prescription.parts ?? []).forEach((p, i) => { if (p.weightKg != null && p.percent == null && p.relPercent == null) weights[i] = p.weightKg; });
+    (c.prescription.parts ?? []).forEach((p, i) => { if (p.weightKg != null && p.percent == null && p.relPercent == null && p.rpe == null) weights[i] = p.weightKg; });
     if (Object.keys(weights).length) entry.weights = weights;
     if (Object.keys(entry).length) logs[keyOf(w.n, c.slot)] = entry;
     if (entry.rating) for (let i = 1; i < (splits[c.slot] ?? 1); i++) logs[keyOf(w.n, splitId(c.slot, i))] = {rating: entry.rating, source: 'import'};
