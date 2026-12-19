@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="it">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070d14">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Easy Gym">
+<title>Easy Gym</title>
+<link rel="manifest" href="easy-gym.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<header>
+  <strong><img src="icon-192.png" width="28" height="28" alt="">Easy Gym</strong>
+  <div id="lang" role="group" aria-label="Lingua / Language">
+    <button data-value="it" aria-label="Italiano">IT</button><button data-value="en" aria-label="English">EN</button>
+  </div>
+</header>
+<main></main>
+<nav hidden></nav>
+<dialog></dialog>
+<div id="toast" role="status" hidden></div>
+<input type="file" id="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+<input type="file" id="backup" accept=".json,application/json" hidden>
+<script type="module" src="app.js"></script>
+</html>

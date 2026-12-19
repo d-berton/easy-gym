@@ -1,0 +1,9 @@
+{
+  "name": "easy-gym",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/",
+    "leggi": "node tools/leggi-scheda.mjs"
+  }
+}

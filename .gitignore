@@ -1,0 +1,7 @@
+*.docx
+*.pdf
+*.xlsx
+*.json
+!package.json
+*.env
+private/

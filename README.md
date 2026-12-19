@@ -1,0 +1,8 @@
+# Easy Gym
+
+PWA per powerlifting: importa la scheda dell'allenatore (.docx), calcola i kg dai massimali, registra gli allenamenti con un semaforo (verde / giallo / rosso) e mostra l'andamento. Italiano e inglese. I dati restano sul dispositivo (IndexedDB), con backup JSON.
+
+- App: cartella `docs/` (JavaScript a moduli, nessuna build, pubblicata con GitHub Pages).
+- Lettore della scheda: `docs/import/`. Prova da terminale: `npm run leggi -- scheda.docx`.
+- Test: `npm test`. Il test sulla scheda reale si attiva con la variabile `EASY_GYM_SAMPLE`.
+- Le schede personali non vanno committate (sono nel `.gitignore`).
