@@ -21,7 +21,7 @@ const run = async (mode, action) => {
 
 export const emptyArchive = () => ({
   version: 1,
-  settings: {lang: null, theme: 'system', step: 2.5},
+  settings: {lang: null, theme: 'system', accent: 'cyan', step: 2.5},
   maxes: null, program: null, logs: {}, view: {week: 1, day: null}
 });
 
