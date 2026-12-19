@@ -1,5 +1,13 @@
 // UI strings: key -> [italiano, english]. Content read from the sheet (exercise names, variants) is never translated.
 const D = {
+  'nav.home': ['Schede', 'Plans'], 'home.title': ['Le tue schede', 'Your plans'], 'home.active': ['In corso', 'Current'], 'home.others': ['Altre schede', 'Other plans'],
+  'home.history': ['Storico', 'History'], 'home.import': ['Importa nuova scheda', 'Import a new plan'], 'home.choose': ['Scegli la scheda da seguire.', 'Choose the plan to follow.'],
+  'plan.follow': ['Segui', 'Follow'], 'plan.continue': ['Continua', 'Continue'], 'plan.manage': ['Gestisci', 'Manage'],
+  'plan.kind.pl': ['Powerlifting', 'Powerlifting'], 'plan.kind.bb': ['Bodybuilding', 'Bodybuilding'], 'plan.weeks': ['{n} settimane', '{n} weeks'],
+  'plan.created': ['Creata il {d}', 'Created {d}'], 'plan.activity': ['ultima attività {d}', 'last activity {d}'], 'plan.noActivity': ['nessuna attività', 'no activity yet'],
+  'plan.archived': ['Archiviata', 'Archived'], 'plan.archive': ['Archivia (sposta nello storico)', 'Archive (move to history)'], 'plan.restore': ['Riporta tra le schede attive', 'Move back to active plans'],
+  'plan.delete': ['Elimina scheda', 'Delete plan'], 'plan.rename': ['Nome della scheda', 'Plan name'],
+  'confirm.deletePlan': ['Eliminare «{name}» con tutti i suoi carichi e le sue valutazioni? Esporta prima un backup.', 'Delete "{name}" with all its loads and ratings? Export a backup first.'],
   'nav.work': ['Allenamento', 'Workout'], 'nav.progress': ['Progressi', 'Progress'], 'nav.profile': ['Profilo', 'Profile'],
   'welcome.title': ['Il tuo programma,<br>sotto controllo.', 'Your program,<br>under control.'],
   'welcome.text': ['Importa la scheda del tuo allenatore: Easy Gym calcola i carichi e tiene traccia di come va. I dati restano su questo dispositivo.', 'Import your coach\'s sheet: Easy Gym works out the loads and tracks how it goes. Your data stays on this device.'],
@@ -33,7 +41,7 @@ const D = {
   'reason.title': ['Cosa non andava?', 'What went wrong?'], 'reason.pain': ['Dolore', 'Pain'], 'reason.fatigue': ['Fatica', 'Fatigue'], 'reason.technique': ['Tecnica', 'Technique'],
   'reason.reduced': ['Carichi ridotti', 'Reduced loads'], 'reason.time': ['Tempo', 'Time'], 'reason.other': ['Altro', 'Other'],
   'note': ['Nota (facoltativa)', 'Note (optional)'], 'save': ['Salva', 'Save'], 'skip': ['Salta', 'Skip'], 'close': ['Chiudi', 'Close'],
-  'total': ['{a}–{b} totali', '{a}–{b} total'], 'topset': ['top set', 'top set'], 'backoff': ['{p}% della top set', '{p}% of the top set'],
+  'total': ['{a}–{b} totali', '{a}–{b} total'], 'topset': ['top set', 'top set'], 'backoff': ['al {p}% della top set', 'at {p}% of the top set'],
   'weight': ['Peso (kg)', 'Weight (kg)'], 'last': ['ultimo {kg} kg', 'last {kg} kg'], 'sheet': ['scheda: {kg} kg', 'sheet: {kg} kg'],
   'needTop': ['Inserisci il peso della top set', 'Enter the top set weight'],
   'test.result': ['Risultato (kg)', 'Result (kg)'], 'test.use': ['Usa come massimale', 'Use as max'], 'test.used': ['Massimale aggiornato', 'Max updated'],

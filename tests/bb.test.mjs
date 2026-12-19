@@ -24,3 +24,27 @@ test('day tables become days with one workout', () => {
   assert.equal(program.days[0].sessions[0].items.length, 2);
   assert.deepEqual(program.initial, {'item:G1:unico:0': {0: 30}});
 });
+
+const c = t => ({text: t, lines: [t], fill: ''});
+const row = (...v) => v.map(c);
+
+test('other wording, column order, extra columns, title in a paragraph', () => {
+  const program = buildBbProgram([
+    {type: 'p', text: 'PUSH'},
+    {type: 'table', rows: [row('Exercise', 'Kg', 'Sets x Reps', 'Note'), row('Panca piana', '60', '4 x 8', 'recupero 2 min'), row('Croci', '12 kg', '3×12-15', ''), row('Solo nome', '', '', '')]},
+    {type: 'table', rows: [row('GIORNO B'), row('ESERCIZIO', 'SERIE', 'CARICO'), row('Squat', '4 serie da 6', '80 kg')]}
+  ]);
+  assert.equal(program.days.length, 2);
+  assert.equal(program.days[0].label, 'PUSH');
+  const [bench, flyes, bare] = program.days[0].sessions[0].items;
+  assert.deepEqual(bench.prescription.parts[0], {sets: 4, reps: 8, order: 'serie×reps', weightKg: 60});
+  assert.equal(bench.note, 'recupero 2 min');
+  assert.equal(flyes.prescription.parts[0].repsMax, 15);
+  assert.equal(bare.name, 'Solo nome');
+  assert.equal(program.days[1].sessions[0].items[0].prescription.parts[0].sets, 4);
+  assert.equal(program.days[1].sessions[0].items[0].kgWritten, 80);
+});
+
+test('a sheet with no recognisable table gives no weeks', () => {
+  assert.equal(buildBbProgram([{type: 'p', text: 'ciao'}]).weeks.length, 0);
+});

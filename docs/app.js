@@ -3,7 +3,7 @@ import {buildProgram} from './import/structure.js';
 import {buildBbProgram} from './import/structure-bb.js';
 import {inflateRaw} from './import/inflate.js';
 import {kgFor, roundTo} from './import/calc.js';
-import {load, save, validate, emptyArchive, persisted} from './store.js';
+import {load, save, validate, emptyArchive, facade, makePlan, persisted} from './store.js';
 import {weeklyScores, signal, tone, reasonCounts} from './analysis.js';
 import {t, setLang, getLang, locale, tempo} from './i18n.js';
 
@@ -16,11 +16,15 @@ const REASONS = ['pain', 'fatigue', 'technique', 'reduced', 'time', 'other'];
 const ACCENTS = {cyan: 190, blue: 220, violet: 261, pink: 329, orange: 24, teal: 160};
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
 
-let db = emptyArchive(), page = 'work', pending = null, offline = false;
+let raw = emptyArchive(), db = facade(raw), page = 'work', pending = null, offline = false;
 const keyOf = (week, id) => `${week}|${id}`;
 // An accessory that the sheet lists as several exercises (e.g. 30°/75°) gets one card each, with its own rating.
 const isBb = () => db.program?.kind === 'bb';
-const dayLabel = d => /^G\d+$/.test(d.key) ? t('dayN', {n: d.key.slice(1)}) : t(d.key);
+const dayLabel = d => {
+  if (!/^G\d+$/.test(d.key)) return t(d.key);
+  const m = d.label?.match(/^(?:GIORNO|DAY)\s*(\d+)$/i);
+  return m ? t('dayN', {n: m[1]}) : (d.label || t('dayN', {n: d.key.slice(1)}));
+};
 const splitId = (slot, i) => i === 0 ? slot : `${slot}#${i + 1}`;
 const splitCounts = program => {
   const counts = {};
@@ -38,10 +42,17 @@ const ratingOf = (week, slot) => {
 };
 
 // ---------- persistence ----------
+async function replaceAll(data) {
+  try { await save(data); } catch { toast(t('err.save')); return false; }
+  raw = data; db = facade(raw);
+  return true;
+}
 async function update(change, {redraw = true} = {}) {
-  const next = structuredClone(db);
-  change(next);
-  try { await save(next); db = next; }
+  const next = structuredClone(raw), d = facade(next);
+  const before = d.plan && JSON.stringify([d.plan.logs, d.plan.maxes]);
+  change(d);
+  if (d.plan && before !== JSON.stringify([d.plan.logs, d.plan.maxes])) d.plan.updatedAt = new Date().toISOString();
+  try { await save(next); raw = next; db = facade(raw); }
   catch { toast(t('err.save')); return false; }
   if (redraw) render();
   return true;
@@ -76,11 +87,14 @@ const lastWeight = (week, id, part) => {
 function partText(p) {
   const bits = [];
   if (p.durations) bits.push(`${p.sets}x${p.durations.join(' + ')}`);
-  else if (p.reps != null && p.sets != null) {
-    const r = p.repsMax ? `${p.reps}–${p.repsMax}` : p.reps;
-    bits.push(p.order === 'serie×reps' ? `${p.sets}x${r}` : `${r}x${p.sets}s`);
+  else if (p.role === 'top' && p.rpe != null && p.reps != null) bits.push(`${p.reps}@${fmt(p.rpe)}`);
+  else {
+    if (p.reps != null && p.sets != null) {
+      const r = p.repsMax ? `${p.reps}–${p.repsMax}` : p.reps;
+      bits.push(p.order === 'serie×reps' ? `${p.sets}x${r}` : `${r}x${p.sets}s`);
+    }
+    if (p.rpe != null) bits.push(`@${fmt(p.rpe)}`);
   }
-  if (p.rpe != null) bits.push(`RPE ${fmt(p.rpe)}`);
   if (p.tempo) bits.push(tempo(p.tempo));
   if (p.label) bits.push(p.label);
   return bits.join(' · ');
@@ -164,7 +178,7 @@ function sessionHtml(session, day, week) {
       subs.push({name: item.name, kg: item.kgWritten});
       grouped.set(item.slot, subs);
     } else if (item.kind === 'own') {
-      parts.push(cellCard({week: week.n, id: `item:${day.key}:${session.label}:${index}`, title: item.name, prescription: item.prescription, sheetKg: item.kgWritten, sheetText: item.loadText}));
+      parts.push(cellCard({week: week.n, id: `item:${day.key}:${session.label}:${index}`, title: item.name, subs: item.note ? [item.note] : [], prescription: item.prescription, sheetKg: item.kgWritten, sheetText: item.loadText}));
     } else if (item.kind === 'bare' && item.name) {
       parts.push(`<section class="cell"><header><div><h3 translate="no">${esc(item.name)}</h3></div></header></section>`);
     }
@@ -242,10 +256,43 @@ function profileView() {
       <p>${t('pr.accent')}</p><div class="swatches">${Object.entries(ACCENTS).map(([k, h]) => `<button data-act="accent" data-value="${k}" style="--tone:${h}" aria-label="${esc(t('accent.' + k))}" title="${esc(t('accent.' + k))}" aria-pressed="${(db.settings.accent ?? 'cyan') === k}">${(db.settings.accent ?? 'cyan') === k ? '✓' : ''}</button>`).join('')}</div></section>
     ${isBb() ? '' : `<section><h2>${t('pr.maxes')}</h2><div class="fields">${maxes}</div>
       <label>${t('pr.step')}<input inputmode="decimal" data-act="step" value="${fmt(db.settings.step)}"></label><p>${t('pr.maxesNote')}</p></section>`}
-    <section><h2>${t('pr.data')}</h2><button data-act="export">${t('pr.export')}</button><button data-act="restore">${t('pr.import')}</button><button data-act="replace">${t('pr.replace')}</button>
+    <section><h2>${t('pr.data')}</h2><button data-act="export">${t('pr.export')}</button><button data-act="restore">${t('pr.import')}</button>
       <button class="danger" data-act="reset">${t('pr.reset')}</button><p>${t('pr.backupNote')}</p><p id="status"></p></section>`;
 }
 
+const dateText = iso => new Date(iso).toLocaleDateString(locale(), {day: 'numeric', month: 'short', year: 'numeric'});
+function planCard(p) {
+  const active = p.id === raw.activeId;
+  const counts = {green: 0, yellow: 0, red: 0};
+  for (const log of Object.values(p.logs)) if (counts[log.rating] !== undefined) counts[log.rating]++;
+  const rated = counts.green + counts.yellow + counts.red;
+  const stats = rated ? `<div class="stats">${['green', 'yellow', 'red'].map(c => `<span data-tone="${c}"><b>${MARK[c]}</b>${counts[c]}</span>`).join('')}</div>` : '';
+  const dates = `${t('plan.created', {d: dateText(p.createdAt)})} · ${rated || p.updatedAt !== p.createdAt ? t('plan.activity', {d: dateText(p.updatedAt)}) : t('plan.noActivity')}`;
+  return `<section class="plan" data-active="${active}"><header><div><h3 translate="no">${esc(p.name)}</h3>
+    <small>${t('plan.kind.' + p.kind)} · ${t('plan.weeks', {n: p.program.weeks.length})}${p.archived ? ` · ${t('plan.archived')}` : ''}</small></div>${active ? `<span class="badge">${t('home.active')}</span>` : ''}</header>
+    ${stats}<small>${dates}</small>
+    <div class="actions"><button class="primary" data-act="plan-open" data-id="${esc(p.id)}">${t(active ? 'plan.continue' : 'plan.follow')}</button><button data-act="plan-manage" data-id="${esc(p.id)}">${t('plan.manage')}</button></div></section>`;
+}
+function homeView() {
+  const byRecent = (a, b) => b.updatedAt.localeCompare(a.updatedAt);
+  const current = raw.plans.find(p => p.id === raw.activeId);
+  const others = raw.plans.filter(p => p.id !== raw.activeId && !p.archived).sort(byRecent);
+  const history = raw.plans.filter(p => p.id !== raw.activeId && p.archived).sort(byRecent);
+  const block = (title, plans) => plans.length ? `<h2 class="group">${t(title)}</h2>${plans.map(planCard).join('')}` : '';
+  return `<h1>${t('home.title')}</h1>${current ? '' : `<p>${t('home.choose')}</p>`}
+    ${current ? `<h2 class="group">${t('home.active')}</h2>${planCard(current)}` : ''}${block('home.others', others)}${block('home.history', history)}
+    <button class="primary" data-act="import">${t('home.import')}</button><small class="hint">${t('welcome.pdf')}</small>`;
+}
+function openManage(id) {
+  const p = raw.plans.find(x => x.id === id);
+  if (!p) return;
+  modal.innerHTML = `<div class="line"><h2>${t('plan.manage')}</h2><button data-act="close">${t('close')}</button></div>
+    <label>${t('plan.rename')}<input id="plan-name" value="${esc(p.name)}" maxlength="60"></label>
+    <button class="primary" data-act="plan-save" data-id="${esc(id)}">${t('save')}</button>
+    <button data-act="plan-archive" data-id="${esc(id)}">${t(p.archived ? 'plan.restore' : 'plan.archive')}</button>
+    <button class="danger" data-act="plan-delete" data-id="${esc(id)}">${t('plan.delete')}</button>`;
+  modal.showModal();
+}
 function welcomeView() {
   return `<section class="hero welcome"><small>Easy Gym</small><h1>${t('welcome.title')}</h1><p>${t('welcome.text')}</p>
     <button class="primary" data-act="import">${t('welcome.import')}</button><button data-act="restore">${t('welcome.restore')}</button><small>${t('welcome.pdf')}</small></section>`;
@@ -271,6 +318,7 @@ function reviewView() {
 const SUN = 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4';
 const MOON = 'M21 13.2A9 9 0 1 1 10.8 3a7 7 0 0 0 10.2 10.2Z';
 const NAV_ICONS = {
+  home: 'M4 5h16M4 12h16M4 19h16',
   work: 'M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12',
   progress: 'M4 20V12M12 20V4M20 20V9',
   profile: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0'
@@ -279,12 +327,13 @@ const NAV_ICONS = {
 function render() {
   applyLook();
   setLangButtons();
-  const hasProgram = Boolean(db.program);
-  const view = page === 'review' && pending ? 'review' : !hasProgram ? 'welcome' : page === 'review' ? 'work' : page;
+  const hasPlans = raw.plans.length > 0;
+  let view = page === 'review' && pending ? 'review' : !hasPlans ? 'welcome' : page === 'review' ? 'home' : page;
+  if (view !== 'review' && view !== 'welcome' && !db.program) view = 'home';
   main.dataset.page = view;
-  $('nav').hidden = !hasProgram || view === 'review';
-  $('nav').innerHTML = ['work', 'progress', 'profile'].map(k => `<button data-act="page" data-page="${k}" class="${view === k ? 'selected' : ''}" aria-label="${esc(t('nav.' + k))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${NAV_ICONS[k]}"/></svg>${t('nav.' + k)}</button>`).join('');
-  main.innerHTML = {welcome: welcomeView, review: reviewView, work: workView, progress: progressView, profile: profileView}[view]();
+  $('nav').hidden = !hasPlans || view === 'review';
+  $('nav').innerHTML = ['home', 'work', 'progress', 'profile'].map(k => `<button data-act="page" data-page="${k}" class="${view === k ? 'selected' : ''}" aria-label="${esc(t('nav.' + k))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${NAV_ICONS[k]}"/></svg>${t('nav.' + k)}</button>`).join('');
+  main.innerHTML = {welcome: welcomeView, review: reviewView, home: homeView, work: workView, progress: progressView, profile: profileView}[view]();
   if (view === 'profile') refreshStatus();
   $('[aria-selected="true"][data-act="week"]')?.scrollIntoView({inline: 'center', block: 'nearest'});
 }
@@ -306,12 +355,12 @@ function setPage(next, {push = false} = {}) {
 function openTab(tab) {
   if (tab === page) return;
   // Today (workout) is the root: other tabs stack one level above it so Back always returns to it.
-  setPage(tab, {push: history.state?.page === 'work' || history.state?.page === 'welcome'});
+  setPage(tab, {push: ['work', 'home', 'welcome'].includes(history.state?.page)});
 }
 addEventListener('popstate', ({state}) => {
   modal.open && modal.close();
-  page = state?.page ?? 'work';
-  if (page === 'review' && !pending) page = 'work';
+  page = state?.page ?? (raw.activeId ? 'work' : 'home');
+  if (page === 'review' && !pending) page = raw.activeId ? 'work' : 'home';
   render();
 });
 
@@ -353,10 +402,8 @@ async function confirmImport() {
   const lastRated = Math.max(0, ...Object.entries(logs).filter(([, v]) => v.rating).map(([k]) => Number(k.split('|')[0])));
   const week = Math.min(lastRated + 1, program.weeks.at(-1).n);
   const {questions, anomalies, initial, ...stored} = program;
-  const ok = await update(d => {
-    d.program = {...stored, name: fileName, importedAt: new Date().toISOString()};
-    d.maxes = maxes; d.logs = logs; d.view = {week, day: program.days[0]?.key ?? null};
-  }, {redraw: false});
+  const plan = makePlan({name: fileName.replace(/\.docx$/i, ''), program: {...stored, importedAt: new Date().toISOString()}, maxes, logs, view: {week, day: program.days[0]?.key ?? null}});
+  const ok = await update(d => { d.plans.push(plan); d.activeId = plan.id; }, {redraw: false});
   if (!ok) return;
   pending = null;
   setPage('work');
@@ -433,15 +480,37 @@ document.addEventListener('click', async e => {
   else if (act === 'accent') update(d => { d.settings.accent = value; });
   else if (act === 'mode') update(d => { d.settings.theme = document.documentElement.dataset.mode === 'dark' ? 'light' : 'dark'; });
   else if (act === 'import') $('#file').click();
+  else if (act === 'plan-open') { await update(d => { d.activeId = id; }, {redraw: false}); openTab('work'); }
+  else if (act === 'plan-manage') openManage(id);
+  else if (act === 'plan-save') {
+    const name = $('#plan-name').value.trim();
+    modal.close();
+    if (name) update(d => { const p = d.plans.find(x => x.id === id); if (p) p.name = name; });
+  }
+  else if (act === 'plan-archive') {
+    modal.close();
+    update(d => {
+      const p = d.plans.find(x => x.id === id);
+      if (!p) return;
+      p.archived = !p.archived;
+      if (p.archived && d.activeId === id) d.activeId = null;
+    });
+  }
+  else if (act === 'plan-delete') {
+    const p = raw.plans.find(x => x.id === id);
+    if (p && confirm(t('confirm.deletePlan', {name: p.name}))) {
+      modal.close();
+      update(d => { d.plans = d.plans.filter(x => x.id !== id); if (d.activeId === id) d.activeId = null; });
+    }
+  }
   else if (act === 'restore') $('#backup').click();
-  else if (act === 'replace') { if (confirm(t('confirm.replace'))) $('#file').click(); }
   else if (act === 'export') {
     const a = document.createElement('a');
     a.download = `Easy-Gym-${new Date().toISOString().slice(0, 10)}.json`;
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(db)], {type: 'application/json'}));
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(raw)], {type: 'application/json'}));
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   }
-  else if (act === 'reset') { if (confirm(t('confirm.reset'))) { await update(d => Object.assign(d, emptyArchive(), {settings: d.settings}), {redraw: false}); setPage('work'); } }
+  else if (act === 'reset') { if (confirm(t('confirm.reset'))) { await update(d => { d.plans.length = 0; d.activeId = null; }, {redraw: false}); setPage('home'); } }
   else if (act === 'confirm-import') confirmImport();
   else if (act === 'cancel-import') { pending = null; history.back(); }
 });
@@ -474,10 +543,10 @@ $('#backup').onchange = async e => {
   if (!f) return;
   try {
     const data = validate(JSON.parse(await f.text()));
-    if (db.program && !confirm(t('confirm.restore'))) return;
-    await update(d => Object.assign(d, data), {redraw: false});
+    if (raw.plans.length && !confirm(t('confirm.restore'))) return;
+    if (!(await replaceAll(data))) return;
     setLang(db.settings.lang ?? getLang());
-    setPage('work');
+    setPage(raw.activeId ? 'work' : 'home');
   } catch { toast(t('err.backup')); }
 };
 document.querySelectorAll('#lang button').forEach(b => { b.onclick = () => { setLang(b.dataset.value); update(d => { d.settings.lang = b.dataset.value; }); }; });
@@ -485,9 +554,9 @@ document.querySelectorAll('#lang button').forEach(b => { b.onclick = () => { set
 // ---------- start ----------
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready).then(() => { offline = true; refreshStatus(); }).catch(() => {});
 history.scrollRestoration = 'manual';
-try { db = await load(); } catch { toast(t('err.save')); }
+try { raw = await load(); db = facade(raw); } catch { toast(t('err.save')); }
 setLang(db.settings.lang ?? (navigator.language?.startsWith('en') ? 'en' : 'it'));
-page = history.state?.page ?? 'work';
+page = history.state?.page ?? (raw.activeId ? 'work' : 'home');
 if (!history.state) history.replaceState({page}, '');
-if (page === 'review') page = 'work';
+if (page === 'review') page = raw.activeId ? 'work' : 'home';
 render();

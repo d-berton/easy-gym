@@ -105,3 +105,12 @@ html:has(dialog[open]){overflow:hidden}
 .heat .load small{display:block;font-size:9px;color:var(--accent);margin:0}
 :root[data-mode] .heat .load{color:var(--ink)}
 section:has(>.grid-scroll),section:has(.grid-scroll){background:var(--solid)}
+
+.group{margin:18px 4px 8px;font-size:14px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.plan header{align-items:flex-start;justify-content:space-between}.plan[data-active=true]{border-left:4px solid var(--accent)}
+.badge{flex:none;font-size:12px;font-weight:700;color:var(--accent-ink);background:var(--accent);border-radius:20px;padding:3px 10px}
+.stats{display:flex;gap:14px;margin:10px 0 4px;font-size:13px}.stats span{display:flex;align-items:center;gap:5px;color:var(--ink)}
+.stats b{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:6px;background:var(--tone);color:var(--bg);font-size:12px}
+:root[data-mode=light] .stats b{color:#fff}
+.actions{display:flex;gap:8px;margin-top:12px}.actions button{flex:1;text-align:center;border:1px solid var(--edge);border-radius:12px;margin-top:0}.actions .primary{border:0}
+.hint{text-align:center;margin-top:8px}
