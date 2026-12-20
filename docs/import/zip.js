@@ -2,6 +2,7 @@
 // in Node (zlib.inflateRawSync) and in the browser (DecompressionStream('deflate-raw')).
 const u16 = (v, o) => v.getUint16(o, true);
 const u32 = (v, o) => v.getUint32(o, true);
+export const MAX_ENTRY = 30 * 1024 * 1024;
 
 export function readZip(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -17,7 +18,7 @@ export function readZip(bytes) {
     if (u32(view, p) !== 0x02014b50) throw new Error('Directory ZIP danneggiata');
     const nameLen = u16(view, p + 28), extraLen = u16(view, p + 30), commentLen = u16(view, p + 32);
     const name = new TextDecoder().decode(bytes.subarray(p + 46, p + 46 + nameLen));
-    entries.set(name, {method: u16(view, p + 10), size: u32(view, p + 20), offset: u32(view, p + 42)});
+    entries.set(name, {method: u16(view, p + 10), size: u32(view, p + 20), rawSize: u32(view, p + 24), offset: u32(view, p + 42)});
     p += 46 + nameLen + extraLen + commentLen;
   }
   return {
@@ -25,6 +26,7 @@ export function readZip(bytes) {
     async read(name, inflateRaw) {
       const e = entries.get(name);
       if (!e) throw new Error(`File mancante nell'archivio: ${name}`);
+      if (e.rawSize > MAX_ENTRY) throw new Error('Voce ZIP troppo grande');
       if (u32(view, e.offset) !== 0x04034b50) throw new Error('Intestazione ZIP non valida');
       const start = e.offset + 30 + u16(view, e.offset + 26) + u16(view, e.offset + 28);
       const data = bytes.subarray(start, start + e.size);

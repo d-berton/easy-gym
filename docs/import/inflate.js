@@ -20,7 +20,7 @@ const fixed = (() => {
   return [table(l), table(new Uint8Array(30).fill(5))];
 })();
 
-export function inflateJs(src) {
+export function inflateJs(src, limit = 30 * 1024 * 1024) {
   let pos = 0, bit = 0, bitCount = 0, out = new Uint8Array(Math.max(1024, src.length * 4)), n = 0;
   const bits = need => {
     while (bitCount < need) { if (pos >= src.length) throw new Error('truncated'); bit |= src[pos++] << bitCount; bitCount += 8; }
@@ -39,6 +39,7 @@ export function inflateJs(src) {
     throw new Error('bad code');
   };
   const put = b => {
+    if (n >= limit) throw new Error('too-large');
     if (n === out.length) { const bigger = new Uint8Array(out.length * 2); bigger.set(out); out = bigger; }
     out[n++] = b;
   };

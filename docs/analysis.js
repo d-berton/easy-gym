@@ -3,11 +3,11 @@
 export const SCORE = {green: 2, yellow: 1, red: 0};
 
 // logs: { "<week>|<cellId>": {rating, ...} }
-export function weeklyScores(program, logs) {
+export function weeklyScores(program, logs, include = () => true) {
   return program.weeks.map(w => {
     const counts = {green: 0, yellow: 0, red: 0};
     const prefix = `${w.n}|`;
-    for (const [key, log] of Object.entries(logs)) if (key.startsWith(prefix) && counts[log.rating] !== undefined) counts[log.rating]++;
+    for (const [key, log] of Object.entries(logs)) if (key.startsWith(prefix) && include(key.slice(prefix.length)) && counts[log.rating] !== undefined) counts[log.rating]++;
     const rated = counts.green + counts.yellow + counts.red;
     const score = rated ? (counts.green * 2 + counts.yellow) / rated : null;
     return {n: w.n, test: w.test, rated, counts, score};

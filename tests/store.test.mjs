@@ -42,3 +42,33 @@ test('the facade reads and writes the active plan', () => {
   raw.activeId = null;
   assert.equal(facade(raw).program, null);
 });
+
+test('a v1 archive without settings still migrates', () => {
+  const v2 = validate({version: 1, program: {...program, name: 'X'}, logs: {}});
+  assert.equal(v2.plans.length, 1);
+  assert.equal(v2.settings.lang, null);
+});
+
+test('malformed or hostile backups are rejected', () => {
+  const plan = makePlan({name: 'x', program});
+  const wrap = patch => ({...emptyArchive(), plans: [{...plan, ...patch}], activeId: plan.id});
+  const bad = [
+    wrap({program: {...program, days: undefined}}),
+    wrap({program: {...program, weeks: []}}),
+    wrap({program: {...program, weeks: [{n: '1', cells: {}}]}}),
+    wrap({program: {...program, days: [{key: '"><img src=x>', sessions: []}]}}),
+    wrap({logs: null}),
+    wrap({kind: '<b>'}),
+    wrap({updatedAt: undefined}),
+    wrap({logs: {'1|X': {rating: 'green', reason: '<script>'}}}),
+    wrap({logs: {'1|X': {weights: {0: 'abc'}}}}),
+    {...emptyArchive(), settings: {step: -1}}
+  ];
+  bad.forEach((archive, i) => assert.throws(() => validate(archive), /invalid-archive/, `case ${i}`));
+});
+
+test('a valid backup passes and keeps its plans', () => {
+  const plan = makePlan({name: 'ok', program});
+  const result = validate({...emptyArchive(), plans: [plan], activeId: plan.id});
+  assert.equal(result.activeId, plan.id);
+});

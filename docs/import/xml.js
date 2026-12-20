@@ -21,7 +21,7 @@ export function parseXml(src) {
     else if (open) {
       const node = {name: open, attrs: parseAttrs(attrs), children: []};
       top.children.push(node);
-      if (!selfClosing) stack.push(node);
+      if (!selfClosing) { if (stack.length > 200) throw new Error('XML troppo annidato'); stack.push(node); }
     } else if (text !== undefined) top.children.push({text: decode(text)});
   }
   return root;

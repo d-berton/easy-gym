@@ -39,18 +39,34 @@ function upgrade(data) {
     ...makePlan({name: data.program.name ?? 'Scheda', program: data.program, maxes: data.maxes ?? {}, logs: data.logs ?? {}, view: data.view}),
     createdAt: data.program.importedAt ?? new Date().toISOString()
   }] : [];
-  return {version: 2, settings: data.settings, plans, activeId: plans[0]?.id ?? null};
+  return {version: 2, settings: data.settings ?? {}, plans, activeId: plans[0]?.id ?? null};
 }
+
+const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const REASONS = ['pain', 'fatigue', 'technique', 'reduced', 'time', 'other'];
 
 export function validate(input) {
   const fail = () => { throw new Error('invalid-archive'); };
   const data = upgrade(input);
-  if (!data || data.version !== 2 || typeof data.settings !== 'object' || !Array.isArray(data.plans)) fail();
+  if (!isObject(data) || data.version !== 2 || !isObject(data.settings) || !Array.isArray(data.plans)) fail();
+  const step = data.settings.step;
+  if (step !== undefined && !(Number.isFinite(step) && step > 0)) fail();
   for (const plan of data.plans) {
-    if (typeof plan?.id !== 'string' || !Array.isArray(plan.program?.weeks) || typeof plan.logs !== 'object' || Array.isArray(plan.logs)) fail();
+    if (!isObject(plan) || typeof plan.id !== 'string' || typeof plan.name !== 'string' || !['pl', 'bb'].includes(plan.kind)) fail();
+    const program = plan.program;
+    if (!isObject(program) || !Array.isArray(program.weeks) || !program.weeks.length || !Array.isArray(program.days) || !Array.isArray(program.slots)) fail();
+    if (!program.weeks.every(w => isObject(w) && Number.isInteger(w.n) && w.n > 0 && isObject(w.cells))) fail();
+    if (!program.days.every(d => isObject(d) && typeof d.key === 'string' && /^[A-Z0-9]+$/.test(d.key) && Array.isArray(d.sessions))) fail();
+    if (!isObject(plan.logs) || !isObject(plan.maxes ?? {}) || !isObject(plan.view)) fail();
+    if (typeof plan.createdAt !== 'string' || typeof plan.updatedAt !== 'string') fail();
     for (const [key, log] of Object.entries(plan.logs)) {
-      if (!/^\d+\|/.test(key) || !['green', 'yellow', 'red', undefined, null].includes(log?.rating)) fail();
+      if (!/^\d+\|/.test(key) || !isObject(log) || !['green', 'yellow', 'red', undefined, null].includes(log.rating)) fail();
+      if (log.reason != null && !REASONS.includes(log.reason)) fail();
+      if (log.weights != null && (!isObject(log.weights) || !Object.values(log.weights).every(Number.isFinite))) fail();
+      if (log.note != null && typeof log.note !== 'string') fail();
     }
+    plan.maxes ??= {};
+    plan.archived = Boolean(plan.archived);
   }
   const empty = emptyArchive();
   const ids = new Set(data.plans.map(p => p.id));
@@ -77,10 +93,17 @@ export function facade(raw) {
   });
 }
 
+// Returns {archive, upgraded}. A stored archive that cannot be read throws, and the caller must not overwrite it.
 export async function load() {
   const stored = await run('readonly', s => s.get(KEY));
-  return stored ? validate(stored) : emptyArchive();
+  if (!stored) return {archive: emptyArchive(), upgraded: false};
+  const archive = validate(stored);
+  const upgraded = stored.version !== archive.version;
+  if (upgraded) await run('readwrite', s => s.put(structuredClone(archive), KEY));
+  return {archive, upgraded};
 }
+
+export const readRaw = () => run('readonly', s => s.get(KEY));
 
 let asked = false;
 export async function save(archive) {

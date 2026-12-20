@@ -36,7 +36,7 @@ function parseWeekly(table, blockOffset) {
     const head = row[0]?.text ?? '';
     if (/^\d+$/.test(head)) {
       seenWeek = true;
-      const week = {n: Number(head), block, weekRating: ratingOf(row[0].fill), cells: {}, test: false};
+      const week = {n: Number(head), block, weekRating: ratingOf(row[0].fill), cells: Object.create(null), test: false};
       titles.forEach((t, j) => {
         if (!t) return;
         const cell = row[j + 1] ?? {text: '', fill: ''};
