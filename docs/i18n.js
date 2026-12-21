@@ -28,6 +28,7 @@ const D = {
   'week.addNote': ['La nuova settimana parte con gli stessi carichi dell\'ultima: modificali o lasciali invariati.', 'The new week starts with the same loads as the last one: change them or keep them.'],
   'week.remove': ['Elimina la settimana {n}', 'Delete week {n}'], 'confirm.removeWeek': ['Eliminare la settimana {n} con carichi e valutazioni?', 'Delete week {n} with its loads and ratings?'],
   'p.best': ['Massimo {kg} kg · sett. {w}', 'Best {kg} kg · wk {w}'], 'p.legend': ['Legenda', 'Legend'],
+  'p.trend': ['Andamento: da {a} kg (sett. {wa}) a {b} kg (sett. {wb}).', 'Trend: from {a} kg (wk {wa}) to {b} kg (wk {wb}).'], 'p.trendOne': ['Un solo dato: {kg} kg (sett. {w}).', 'Single data point: {kg} kg (wk {w}).'], 'p.table': ['Mostra i dati in tabella', 'Show data as table'],
   'p.loads': ['Carichi per settimana', 'Loads per week'], 'p.loadsNote': ['▲ più di prima, ＝ uguale, ▼ meno. Tenere lo stesso carico va bene: non è un errore.', '▲ more than before, ＝ same, ▼ less. Keeping the same load is fine: it is not a mistake.'],
   'review.exercises': ['{n} esercizi', '{n} exercises'], 'q.load-text': ['{name}: carico «{text}». Uso {kg} kg, controlla.', '{name}: load "{text}". Using {kg} kg, please check.'],
   'a.no-sets': ['{name}: serie e ripetizioni non riconosciute («{text}»)', '{name}: sets and reps not recognised ("{text}")'],

@@ -15,7 +15,7 @@ export function niceScale(values) {
 }
 
 // weeks: [{n, test}]; series: [{key, points: [{week, kg, rating}]}]
-export function lineChart({weeks, series, label, fmt, weekWord, ratingNames}) {
+export function lineChart({weeks, series, label, fmt, weekWord, ratingNames, summary = '', tableLabel = '', tableWord = ''}) {
   const all = series.flatMap(s => s.points.map(p => p.kg));
   if (!all.length) return '';
   const {min, max, ticks} = niceScale(all);
@@ -41,9 +41,13 @@ export function lineChart({weeks, series, label, fmt, weekWord, ratingNames}) {
   const markers = series.map((s, k) => s.points.filter(p => index.has(p.week)).map(p => {
     const cx = x(index.get(p.week)).toFixed(1), cy = y(p.kg).toFixed(1);
     const name = `${s.key}, ${weekWord} ${p.week}: ${fmt(p.kg)} kg${p.rating ? ` - ${ratingNames[p.rating]}` : ''}`;
-    return `<g class="pt s${k}" data-act="goto" data-week="${p.week}" data-slot="${esc(s.key)}" data-tone="${p.rating ?? ''}" role="button" tabindex="0" aria-label="${esc(name)}"><title>${esc(name)}</title><circle cx="${cx}" cy="${cy}" r="9.5" class="hit"/><circle cx="${cx}" cy="${cy}" r="7"/>${p.rating ? `<text x="${cx}" y="${(+cy + 3.4).toFixed(1)}" text-anchor="middle">${MARK[p.rating]}</text>` : ''}</g>`;
+    return `<g class="pt s${k}" data-act="goto" data-week="${p.week}" data-slot="${esc(s.key)}" data-tone="${p.rating ?? ''}" role="button" tabindex="0" aria-label="${esc(name)}"><title>${esc(name)}</title><circle cx="${cx}" cy="${cy}" r="9.5" class="hit"/><circle cx="${cx}" cy="${cy}" r="7"/><text class="val" x="${Math.min(Math.max(+cx, 22), W - 22)}" y="${Math.max(+cy - 13, 10).toFixed(1)}" text-anchor="middle">${fmt(p.kg)}</text>${p.rating ? `<text x="${cx}" y="${(+cy + 3.4).toFixed(1)}" text-anchor="middle">${MARK[p.rating]}</text>` : ''}</g>`;
   }).join('')).join('');
 
   const legend = series.length > 1 ? `<div class="key">${series.map((s, k) => `<span><svg viewBox="0 0 26 8" aria-hidden="true"><path class="line s${k}" d="M1 4H25"/></svg>${esc(s.key)}</span>`).join('')}</div>` : '';
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="group" aria-label="${esc(label)}">${grid}${axis}${lines}${markers}</svg>${legend}`;
+  const byWeek = new Map(weeks.map(w => [w.n, series.map(() => null)]));
+  series.forEach((s, k) => s.points.forEach(p => { if (byWeek.has(p.week)) byWeek.get(p.week)[k] = p; }));
+  const rows = [...byWeek].filter(([, cells]) => cells.some(Boolean)).map(([n, cells]) => `<tr><th scope="row">${n}</th>${cells.map(p => `<td>${p ? `${fmt(p.kg)}${p.rating ? ` <span aria-hidden="true">${MARK[p.rating]}</span><span class="sr">${esc(ratingNames[p.rating])}</span>` : ''}` : '–'}</td>`).join('')}</tr>`).join('');
+  const table = `<details class="data"><summary>${esc(tableLabel)}</summary><table><thead><tr><th scope="col">${esc(weekWord)}</th>${series.map(s => `<th scope="col">${esc(s.key)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></details>`;
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="group" aria-label="${esc(label)}">${grid}${axis}${lines}${markers}</svg>${legend}${summary ? `<p class="trend">${esc(summary)}</p>` : ''}${table}`;
 }

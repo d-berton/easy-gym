@@ -134,3 +134,14 @@ section:has(>.grid-scroll),section:has(.grid-scroll){background:var(--solid)}
 .key svg{width:26px;height:8px}.key .line{fill:none;stroke-width:2.5;stroke-linecap:round}
 .legend-card .legend{margin-top:0}
 .cell>header>div{min-width:0;overflow-wrap:anywhere}
+
+.chart .pt .val{opacity:0;fill:var(--ink);font-size:10px;font-weight:700;font-family:inherit;pointer-events:none;paint-order:stroke;stroke:var(--solid);stroke-width:3px}
+.chart .pt:focus-visible .val,.chart .pt:hover .val{opacity:1}
+.trend{margin:6px 0 0;color:var(--muted);font-size:13px}
+details.data{margin-top:6px}details.data summary{cursor:pointer;color:var(--muted);font-size:13px;min-height:32px;display:flex;align-items:center}
+details.data table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;margin-top:4px}
+details.data th,details.data td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(prefers-reduced-motion:no-preference){.chart .line{stroke-dasharray:none}.chart .line.s0{animation:draw .3s ease-out both}.chart .pt{animation:fade .25s ease-out .15s both}}
+@keyframes draw{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}

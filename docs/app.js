@@ -264,7 +264,9 @@ function liftCharts(program) {
     })})).filter(s => s.points.length);
     if (!series.length) return '';
     const best = series.flatMap(s => s.points).reduce((a, p) => p.kg > a.kg ? p : a);
-    const chart = lineChart({weeks: program.weeks, series, label: t(lift), fmt, weekWord: t('week'), ratingNames});
+    const first = series.flatMap(x => x.points).sort((a, b) => a.week - b.week)[0], last = series.flatMap(x => x.points).sort((a, b) => b.week - a.week)[0];
+    const summary = first.week === last.week ? t('p.trendOne', {kg: fmt(first.kg), w: first.week}) : t('p.trend', {a: fmt(first.kg), wa: first.week, b: fmt(last.kg), wb: last.week});
+    const chart = lineChart({weeks: program.weeks, series, label: t(lift), fmt, weekWord: t('week'), ratingNames, summary, tableLabel: t('p.table')});
     return `<section class="lift"><div class="line"><h2>${t(lift)}</h2><small>${t('p.best', {kg: fmt(best.kg), w: best.week})}</small></div>${chart}</section>`;
   }).join('');
 }
