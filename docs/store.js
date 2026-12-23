@@ -1,3 +1,5 @@
+import {validDone} from './session.js';
+
 // Single place that touches storage. The archive is small, so it lives as one record in IndexedDB.
 const DB = 'easy-gym', STORE = 'kv', KEY = 'archive';
 
@@ -21,7 +23,7 @@ const run = async (mode, action) => {
 
 export const emptyArchive = () => ({
   version: 2,
-  settings: {lang: null, theme: 'system', design: 'glass', accent: 'cyan', step: 2.5},
+  settings: {lang: null, theme: 'system', design: 'glass', accent: 'cyan', step: 2.5, rest: 120},
   plans: [], activeId: null
 });
 
@@ -51,6 +53,8 @@ export function validate(input) {
   if (!isObject(data) || data.version !== 2 || !isObject(data.settings) || !Array.isArray(data.plans)) fail();
   const step = data.settings.step;
   if (step !== undefined && !(Number.isFinite(step) && step > 0)) fail();
+  const rest = data.settings.rest;
+  if (rest !== undefined && !(Number.isInteger(rest) && rest >= 0 && rest <= 3600)) fail();
   for (const plan of data.plans) {
     if (!isObject(plan) || typeof plan.id !== 'string' || typeof plan.name !== 'string' || !['pl', 'bb'].includes(plan.kind)) fail();
     const program = plan.program;
@@ -64,6 +68,7 @@ export function validate(input) {
       if (log.reason != null && !REASONS.includes(log.reason)) fail();
       if (log.weights != null && (!isObject(log.weights) || !Object.values(log.weights).every(Number.isFinite))) fail();
       if (log.note != null && typeof log.note !== 'string') fail();
+      if (log.done !== undefined && !validDone(log.done)) fail();
     }
     plan.maxes ??= {};
     plan.archived = Boolean(plan.archived);

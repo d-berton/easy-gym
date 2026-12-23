@@ -27,6 +27,9 @@ export function lineChart({weeks, series, label, fmt, weekWord, ratingNames, sum
   const grid = ticks.map(v => `<line class="grid" x1="${left}" x2="${right}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="tick" x="${left - 6}" y="${(y(v) + 3.5).toFixed(1)}" text-anchor="end">${fmt(v)}</text>`).join('');
   const axis = weeks.map((w, i) => `<text class="tick" x="${x(i).toFixed(1)}" y="${H - 8}" text-anchor="middle">${w.n}${w.test ? 'T' : ''}</text>`).join('');
 
+  const step = weeks.length > 1 ? (right - left - INSET * 2) / (weeks.length - 1) : INSET * 2;
+  const columns = weeks.map((w, i) => series.some(s => s.points.some(p => p.week === w.n)) ? `<rect class="col" data-act="chart-col" data-week="${w.n}" aria-hidden="true" x="${(x(i) - step / 2).toFixed(1)}" y="0" width="${step.toFixed(1)}" height="${H}"/>` : '').join('');
+
   const lines = series.map((s, k) => {
     const pts = s.points.filter(p => index.has(p.week)).sort((a, b) => index.get(a.week) - index.get(b.week));
     let d = '', prev = -2;
@@ -49,5 +52,5 @@ export function lineChart({weeks, series, label, fmt, weekWord, ratingNames, sum
   series.forEach((s, k) => s.points.forEach(p => { if (byWeek.has(p.week)) byWeek.get(p.week)[k] = p; }));
   const rows = [...byWeek].filter(([, cells]) => cells.some(Boolean)).map(([n, cells]) => `<tr><th scope="row">${n}</th>${cells.map(p => `<td>${p ? `${fmt(p.kg)}${p.rating ? ` <span aria-hidden="true">${MARK[p.rating]}</span><span class="sr">${esc(ratingNames[p.rating])}</span>` : ''}` : '–'}</td>`).join('')}</tr>`).join('');
   const table = `<details class="data"><summary>${esc(tableLabel)}</summary><table><thead><tr><th scope="col">${esc(weekWord)}</th>${series.map(s => `<th scope="col">${esc(s.key)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></details>`;
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="group" aria-label="${esc(label)}">${grid}${axis}${lines}${markers}</svg>${legend}${summary ? `<p class="trend">${esc(summary)}</p>` : ''}${table}`;
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="group" aria-label="${esc(label)}">${columns}${grid}${axis}${lines}${markers}</svg>${legend}${summary ? `<p class="trend">${esc(summary)}</p>` : ''}${table}`;
 }

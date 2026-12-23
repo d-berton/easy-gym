@@ -4,6 +4,7 @@ import {buildBbProgram} from './import/structure-bb.js';
 import {inflateRaw} from './import/inflate.js';
 import {kgFor, roundTo} from './import/calc.js';
 import {load, save, validate, emptyArchive, facade, makePlan, persisted} from './store.js';
+import {setCount, doneSets, toggleSet, sessionState, loadRest, saveRest} from './session.js';
 import {weeklyScores, signal, tone, reasonCounts} from './analysis.js';
 import {lineChart} from './charts.js';
 import {t, setLang, getLang, locale, tempo} from './i18n.js';
@@ -15,7 +16,8 @@ const fmtInput = v => Number(v).toLocaleString(locale(), {maximumFractionDigits:
 const LIFTS = ['squat', 'bench', 'deadlift'];
 const MARK = {green: '✓', yellow: '!', red: '✕'};
 const REASONS = ['pain', 'fatigue', 'technique', 'reduced', 'time', 'other'];
-const ACCENTS = {cyan: 190, blue: 220, violet: 261, pink: 329, orange: 24, teal: 160};
+// Hue, then the lightness that keeps the accent readable on dark and on light backgrounds.
+const ACCENTS = {cyan: [190, 58, 26], blue: [220, 72, 40], violet: [261, 76, 44], pink: [329, 70, 37], orange: [24, 58, 30], teal: [160, 58, 22]};
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
 
 let raw = emptyArchive(), db = facade(raw), page = 'work', pending = null, offline = false, loadFailed = false;
@@ -65,14 +67,23 @@ async function applyUpdate(change, {redraw = true} = {}) {
   if (redraw) render();
   return true;
 }
+// A redraw replaces the controls, so focus is given back to the one with the same data attributes.
+const focusKey = el => el?.dataset?.act ? el.tagName + JSON.stringify(Object.entries(el.dataset).sort()) : null;
+function refocus(key) {
+  if (!key) return;
+  [...document.querySelectorAll('main [data-act], nav [data-act]')].find(el => focusKey(el) === key)?.focus({preventScroll: true});
+}
 // After a weight is saved only the cards are redrawn, so the field being edited next keeps focus and its text.
-function refreshCards() {
+function refreshCards({force = false} = {}) {
   if (main.dataset.page !== 'work') return render();
   const fresh = document.createElement('div');
   fresh.innerHTML = workView();
   const next = fresh.querySelectorAll('.cell'), current = main.querySelectorAll('.cell');
   if (next.length !== current.length) return render();
-  current.forEach((card, i) => { if (!card.contains(document.activeElement)) card.replaceWith(next[i]); });
+  const key = focusKey(document.activeElement);
+  current.forEach((card, i) => { if (force || !card.contains(document.activeElement)) card.replaceWith(next[i]); });
+  if (force) refocus(key);
+  updateSession();
 }
 let toastTimer;
 function toast(message) {
@@ -90,7 +101,8 @@ function applyLook() {
   document.documentElement.dataset.mode = dark ? 'dark' : 'light';
   document.documentElement.dataset.design = design;
   $('meta[name="theme-color"]').content = BROWSER_COLORS[design][+dark];
-  document.documentElement.style.setProperty('--h', ACCENTS[db.settings.accent] ?? ACCENTS.cyan);
+  const [hue, onDark, onLight] = ACCENTS[Object.hasOwn(ACCENTS, db.settings.accent) ? db.settings.accent : 'cyan'];
+  for (const [name, value] of [['--h', hue], ['--l-dark', `${onDark}%`], ['--l-light', `${onLight}%`]]) document.documentElement.style.setProperty(name, value);
   const toggle = $('#mode');
   toggle.setAttribute('aria-label', t(dark ? 'mode.toLight' : 'mode.toDark'));
   toggle.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${dark ? SUN : MOON}"/></svg>`;
@@ -132,7 +144,8 @@ function partRows({week, id, parts, lift, sheetKg, sheetText}) {
   const topIndex = parts.findIndex(p => p.role === 'top');
   const topKg = topIndex >= 0 ? weights[topIndex] ?? null : null;
   return parts.map((p, i) => {
-    const row = {text: partText(p), i, tag: p.role === 'top' ? t('part.top') : p.role === 'back-off' ? t('part.work') : null};
+    const sets = setCount(p);
+    const row = {text: partText(p), i, sets, done: doneSets(log, i, sets), tag: p.role === 'top' ? t('part.top') : p.role === 'back-off' ? t('part.work') : null};
     if (p.percent != null && lift && db.maxes?.[lift]) Object.assign(row, {kg: kgFor(db.maxes[lift].kg, p.percent, db.settings.step), note: `${fmt(p.percent)}%`});
     else if (p.relPercent != null) {
       if (topKg != null) Object.assign(row, {kg: roundTo(topKg * p.relPercent / 100, db.settings.step), note: t('backoff.of', {p: fmt(p.relPercent), kg: fmt(topKg)})});
@@ -143,8 +156,7 @@ function partRows({week, id, parts, lift, sheetKg, sheetText}) {
       if (p.rpe != null && p.weightKg != null) hints.push(t('sheet', {kg: fmt(p.weightKg)}));
       else if (sheetText) hints.push(t('sheetText', {text: sheetText}));
       else if (sheetKg != null) hints.push(t('sheet', {kg: fmt(sheetKg)}));
-      if (last != null) hints.push(t('last', {kg: fmt(last)}));
-      Object.assign(row, {input: true, label: p.rpe != null ? t('weight.rpe', {rpe: fmt(p.rpe)}) : t('weight'), value: weights[i] ?? '', hint: hints.join(' · ')});
+      Object.assign(row, {input: true, last, label: p.rpe != null ? t('weight.rpe', {rpe: fmt(p.rpe)}) : t('weight'), value: weights[i] ?? '', hint: hints.join(' · ')});
       if (isBb() && last != null && weights[i] != null) {
         const diff = weights[i] - last;
         row.delta = diff > 0 ? `▲ +${fmt(diff)} kg` : diff < 0 ? `▼ ${fmt(diff)} kg` : `＝ ${t('delta.same')}`;
@@ -154,10 +166,16 @@ function partRows({week, id, parts, lift, sheetKg, sheetText}) {
   });
 }
 
-function rowHtml(row, week, id) {
+function setsHtml(row, week, id, title) {
+  if (!row.sets) return '';
+  return `<div class="sets" role="group" aria-label="${esc(t('sets'))}">${Array.from({length: row.sets}, (_, n) =>
+    `<button class="set" data-act="set" data-week="${week}" data-id="${esc(id)}" data-part="${row.i}" data-set="${n}" aria-pressed="${row.done.includes(n)}" aria-label="${esc(`${t('set.label', {n: n + 1, t: row.sets})}, ${title}, ${row.text}`)}">${row.done.includes(n) ? '✓' : n + 1}</button>`).join('')}<span class="count">${row.done.length}/${row.sets}</span></div>`;
+}
+
+function rowHtml(row, week, id, title) {
   const value = row.kg != null ? `<b class="kg">${fmt(row.kg)} kg</b>` : '';
-  const input = row.input ? `<label class="weight"><span>${esc(row.label ?? t('weight'))}${row.hint ? `<small>${esc(row.hint)}</small>` : ''}</span><input inputmode="decimal" data-act="weight" data-week="${week}" data-id="${esc(id)}" data-part="${row.i}" value="${esc(row.value === '' ? '' : fmtInput(row.value))}" placeholder="0" enterkeyhint="done"></label>${row.delta ? `<small class="delta">${esc(row.delta)}</small>` : ''}` : '';
-  return `<li>${row.tag ? `<small class="tag">${esc(row.tag)}</small>` : ''}<div class="part"><span>${esc(row.text)}</span>${value}</div>${row.note ? `<small>${esc(row.note)}</small>` : ''}${input}</li>`;
+  const input = row.input ? `<label class="weight"><span>${esc(row.label ?? t('weight'))}${row.hint ? `<small>${esc(row.hint)}</small>` : ''}</span><input inputmode="decimal" data-act="weight" data-week="${week}" data-id="${esc(id)}" data-part="${row.i}" value="${esc(row.value === '' ? '' : fmtInput(row.value))}" placeholder="kg" enterkeyhint="done"></label>${row.last != null ? `<button class="ghost last" data-act="use-last" data-week="${week}" data-id="${esc(id)}" data-part="${row.i}" data-kg="${Number(row.last)}">${esc(t('last.use', {kg: fmt(row.last)}))}</button>` : ''}${row.delta ? `<small class="delta">${esc(row.delta)}</small>` : ''}` : '';
+  return `<li>${row.tag ? `<small class="tag">${esc(row.tag)}</small>` : ''}<div class="part"><span>${esc(row.text)}</span>${value}</div>${row.note ? `<small>${esc(row.note)}</small>` : ''}${setsHtml(row, week, id, title)}${input}</li>`;
 }
 
 function rateHtml(week, id) {
@@ -170,11 +188,11 @@ function cellCard({week, id, title, variant, subs = [], prescription, lift, shee
   const log = db.logs[keyOf(week, id)] ?? {};
   let body = '';
   if (prescription.kind === 'test') {
-    body = `<li><div class="part"><span>${t('test')}</span></div><label class="weight"><span>${t('test.result')}</span><input inputmode="decimal" data-act="weight" data-week="${week}" data-id="${esc(id)}" data-part="0" value="${esc(log.weights?.[0] ?? '')}" placeholder="0"></label>${lift && log.weights?.[0] ? `<button class="ghost" data-act="use-max" data-lift="${esc(lift)}" data-kg="${Number(log.weights[0])}">${t('test.use')}</button>` : ''}</li>`;
+    body = `<li><div class="part"><span>${t('test')}</span></div><label class="weight"><span>${t('test.result')}</span><input inputmode="decimal" data-act="weight" data-week="${week}" data-id="${esc(id)}" data-part="0" value="${esc(log.weights?.[0] ?? '')}" placeholder="kg"></label>${lift && log.weights?.[0] ? `<button class="ghost" data-act="use-max" data-lift="${esc(lift)}" data-kg="${Number(log.weights[0])}">${t('test.use')}</button>` : ''}</li>`;
   } else if (prescription.kind === 'total') {
     body = `<li><div class="part"><span>${t('total', {a: Number(prescription.totalReps[0]), b: Number(prescription.totalReps[1])})}</span></div></li>`;
   } else if (prescription.kind === 'prescription') {
-    body = partRows({week, id, parts: prescription.parts, lift, sheetKg, sheetText}).map(r => rowHtml(r, week, id)).join('');
+    body = partRows({week, id, parts: prescription.parts, lift, sheetKg, sheetText}).map(r => rowHtml(r, week, id, title)).join('');
   } else return '';
   const reason = log.rating === 'yellow' && (log.reason || log.note)
     ? `<p class="reason" data-tone="yellow">${log.reason ? `<b>${t('reason.' + log.reason)}</b> ` : ''}${esc(log.note ?? '')}</p>` : '';
@@ -229,7 +247,35 @@ function workView() {
   const sessions = day?.sessions.map(s => sessionHtml(s, day, week)).join('') || `<p>${t('day.none')}</p>`;
   const last = program.weeks.at(-1).n;
   const manage = isBb() ? `<section class="manage"><button data-act="add-week">${t('week.add')}</button><p>${t('week.addNote')}</p>${program.weeks.length > 1 && week.n === last ? `<button class="danger" data-act="remove-week" data-week="${week.n}">${t('week.remove', {n: week.n})}</button>` : ''}</section>` : '';
-  return `<div class="picker"><h1>${t('week')} ${week.n}${week.test ? ` · ${t('test')}` : ''}</h1>${weekChips(program)}${dayChips}</div>${sessions}${manage}`;
+  return `<div class="picker">${weekChips(program)}${dayChips}</div><div id="progress" hidden></div>${sessions}<section id="summary" role="status" hidden></section>${manage}`;
+}
+
+function nextStop() {
+  const {weeks, days} = db.program;
+  const d = Math.max(0, days.findIndex(x => x.key === db.view.day)), w = Math.max(0, weeks.findIndex(x => x.n === db.view.week));
+  if (days[d + 1]) {
+    const name = /^G\d+$/.test(days[d + 1].key) ? dayLabel(days[d + 1]) : esc(getLang() === 'it' ? t(days[d + 1].key).toLowerCase() : t(days[d + 1].key));
+    return {week: weeks[w].n, day: days[d + 1].key, label: t('sum.next', {d: name})};
+  }
+  return weeks[w + 1] ? {week: weeks[w + 1].n, day: days[0].key, label: t('sum.next', {d: `${t('week').toLowerCase()} ${weeks[w + 1].n}`})} : null;
+}
+
+// Progress and end-of-session summary are read from the cards on screen.
+function updateSession() {
+  const bar = $('#progress'), summary = $('#summary');
+  if (!bar || !summary) return;
+  const state = sessionState([...main.querySelectorAll('.cell')].filter(c => c.querySelector('.rate')).map(c => ({
+    rating: c.dataset.tone || null, total: c.querySelectorAll('.set').length, done: c.querySelectorAll('.set[aria-pressed=true]').length
+  })));
+  bar.hidden = !state.total;
+  bar.innerHTML = state.total ? `<span>${t('sets.progress', {a: state.done, b: state.total})}</span><progress max="${state.total}" value="${state.done}" aria-label="${esc(t('sets.progress', {a: state.done, b: state.total}))}"></progress>` : '';
+  summary.hidden = !state.complete;
+  if (!state.complete) { summary.innerHTML = ''; return; }
+  const next = nextStop();
+  const stats = ['green', 'yellow', 'red'].filter(c => state.counts[c]).map(c => `<span data-tone="${c}"><b>${MARK[c]}</b>${state.counts[c]}<span class="sr"> ${esc(t(c))}</span></span>`).join('');
+  const lines = [state.total ? t('sets.progress', {a: state.done, b: state.total}) : '', state.unrated ? t('sum.unrated', {n: state.unrated}) : ''].filter(Boolean).join(' · ');
+  const html = `<h2>${t('sum.title')}</h2>${stats ? `<div class="stats">${stats}</div>` : ''}${lines ? `<p>${lines}</p>` : ''}${next ? `<button class="primary" data-act="next-day" data-week="${next.week}" data-day="${esc(next.day)}">${next.label}</button>` : ''}`;
+  if (summary.innerHTML !== html) summary.innerHTML = html;
 }
 
 // Bodybuilding: loads per exercise and week. A steady load is neutral, never an error.
@@ -247,7 +293,7 @@ function loadsGrid(program) {
     }).join('');
     return `<tr><th scope="row" translate="no"><span>${esc(item.name)}</span></th>${cells}</tr>`;
   }).join('');
-  return `<section><h2>${t('p.loads')}</h2><div class="grid-scroll"><table class="heat loads"><thead><tr><th></th>${program.weeks.map(w => `<th scope="col">${w.n}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div><p>${t('p.loadsNote')}</p></section>`;
+  return `<section class="loads-card"><h2>${t('p.loads')}</h2><div class="grid-scroll"><table class="heat loads"><thead><tr><th></th>${program.weeks.map(w => `<th scope="col">${w.n}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div><p>${t('p.loadsNote')}</p></section>`;
 }
 // Main lifts only: the representative load of a session is its heaviest known set
 // (computed from the max, or entered by the athlete for RPE sets and tests).
@@ -295,8 +341,8 @@ function progressView() {
   const reasonLogs = Object.fromEntries(Object.entries(db.logs).filter(([key]) => include(key.slice(key.indexOf('|') + 1))));
   const reasons = Object.entries(reasonCounts(reasonLogs)).sort((a, b) => b[1] - a[1]);
   const charts = bb ? loadsGrid(program) : liftCharts(program);
-  if (!hasRatings && !charts) return `<h1>${t('nav.progress')}</h1><section><p>${t('p.empty')}</p></section>`;
-  return `<h1>${t('nav.progress')}</h1>${hasRatings ? signalCard : `<section><p>${t('p.empty')}</p></section>`}
+  if (!hasRatings && !charts) return `<section><p>${t('p.empty')}</p></section>`;
+  return `${hasRatings ? signalCard : `<section><p>${t('p.empty')}</p></section>`}
     ${charts}${!bb && charts ? `<section class="legend-card"><h2>${t('p.legend')}</h2>${legend}</section>` : ''}
     ${hasRatings ? `<section><h2>${t('p.weekly')}</h2><div class="bars">${bars}</div><small>${t('p.counts', {g: counts.green, y: counts.yellow, r: counts.red})}</small></section>` : ''}
     ${reasons.length ? `<section><h2>${t('p.reasons')}</h2>${reasons.map(([r, n]) => `<div class="line"><span>${t('reason.' + r)}</span><b>${n}</b></div>`).join('')}</section>` : ''}`;
@@ -305,11 +351,11 @@ function progressView() {
 function profileView() {
   const maxes = LIFTS.map(l => `<label>${t(l)}<input inputmode="decimal" data-act="max" data-lift="${l}" value="${db.maxes?.[l] ? fmtInput(db.maxes[l].kg) : ''}" placeholder="0"></label>`).join('');
   const seg = (items, current, act) => `<div class="modes">${items.map(([v, label]) => `<button data-act="${act}" data-value="${v}" aria-pressed="${current === v}">${label}</button>`).join('')}</div>`;
-  return `<h1>${t('pr.title')}</h1>
+  return `<section class="rest-settings"><h2>${t('pr.workout')}</h2><p>${t('pr.rest')}</p>${seg([0, 60, 90, 120, 180].map(v => [v, v ? clock(v) : t('pr.rest.off')]), db.settings.rest, 'rest')}<p>${t('pr.restNote')}</p></section>
     <section><h2>${t('pr.look')}</h2><p>${t('pr.language')}</p>${seg([['it', 'Italiano'], ['en', 'English']], getLang(), 'lang')}
       <p>${t('pr.design')}</p>${seg(['glass', 'minimal'].map(v => [v, t('design.' + v)]), document.documentElement.dataset.design, 'design')}
       <p>${t('pr.theme')}</p>${seg(['system', 'light', 'dark'].map(v => [v, t('theme.' + v)]), db.settings.theme, 'theme')}
-      <p>${t('pr.accent')}</p><div class="swatches">${Object.entries(ACCENTS).map(([k, h]) => `<button data-act="accent" data-value="${k}" style="--tone:${h}" aria-label="${esc(t('accent.' + k))}" title="${esc(t('accent.' + k))}" aria-pressed="${(db.settings.accent ?? 'cyan') === k}">${(db.settings.accent ?? 'cyan') === k ? '✓' : ''}</button>`).join('')}</div></section>
+      <p>${t('pr.accent')}</p><div class="swatches">${Object.entries(ACCENTS).map(([k, [h]]) => `<button data-act="accent" data-value="${k}" style="--tone:${h}" aria-label="${esc(t('accent.' + k))}" title="${esc(t('accent.' + k))}" aria-pressed="${(db.settings.accent ?? 'cyan') === k}">${(db.settings.accent ?? 'cyan') === k ? '✓' : ''}</button>`).join('')}</div></section>
     ${isBb() ? '' : `<section><h2>${t('pr.maxes')}</h2><div class="fields">${maxes}</div>
       <label>${t('pr.step')}<input inputmode="decimal" data-act="step" value="${fmtInput(db.settings.step)}"></label><p>${t('pr.maxesNote')}</p></section>`}
     <section><h2>${t('pr.data')}</h2><button data-act="export">${t('pr.export')}</button><button data-act="restore">${t('pr.import')}</button>
@@ -335,7 +381,7 @@ function homeView() {
   const others = raw.plans.filter(p => p.id !== raw.activeId && !p.archived).sort(byRecent);
   const history = raw.plans.filter(p => p.id !== raw.activeId && p.archived).sort(byRecent);
   const block = (title, plans) => plans.length ? `<h2 class="group">${t(title)}</h2>${plans.map(planCard).join('')}` : '';
-  return `<h1>${t('home.title')}</h1>${current ? '' : `<p>${t('home.choose')}</p>`}
+  return `${current ? '' : `<p>${t('home.choose')}</p>`}
     ${current ? `<h2 class="group">${t('home.active')}</h2>${planCard(current)}` : ''}${block('home.others', others)}${block('home.history', history)}
     <button class="primary" data-act="import">${t('home.import')}</button><small class="hint">${t('welcome.pdf')}</small>`;
 }
@@ -386,11 +432,22 @@ function render() {
   const hasPlans = raw.plans.length > 0;
   let view = page === 'review' && pending ? 'review' : !hasPlans ? 'welcome' : page === 'review' ? 'home' : page;
   if (view !== 'review' && view !== 'welcome' && !db.program) view = 'home';
+  const focused = main.dataset.page === view ? focusKey(document.activeElement) : null;
   main.dataset.page = view;
+  const navShown = hasPlans && view !== 'review';
+  const week = view === 'work' ? db.program.weeks.find(w => w.n === db.view.week) ?? db.program.weeks[0] : null;
+  const title = {home: t('home.title'), work: week && `${t('week')} ${week.n}${week.test ? ` · ${t('test')}` : ''}`, progress: t('nav.progress'), profile: t('pr.title')}[view];
+  $('header').dataset.bare = !navShown;
+  $('header .title').textContent = navShown ? title : 'Easy Gym';
+  $('header .tools').hidden = navShown;
   $('nav').hidden = !hasPlans || view === 'review';
   $('nav').innerHTML = ['home', 'work', 'progress', 'profile'].map(k => `<button data-act="page" data-page="${k}" class="${view === k ? 'selected' : ''}" aria-label="${esc(t('nav.' + k))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${NAV_ICONS[k]}"/></svg>${t('nav.' + k)}</button>`).join('');
   main.innerHTML = {welcome: welcomeView, review: reviewView, home: homeView, work: workView, progress: progressView, profile: profileView}[view]();
   if (view === 'profile') refreshStatus();
+  updateSession();
+  document.querySelectorAll('.grid-scroll').forEach(el => { el.scrollLeft = el.scrollWidth; });
+  refocus(focused);
+  drawRest(); syncWake();
   const chips = $('.chips.weeks'), selected = chips?.querySelector('[aria-selected="true"]');
   if (selected) chips.scrollLeft = selected.offsetLeft - (chips.clientWidth - selected.offsetWidth) / 2;
 }
@@ -466,8 +523,79 @@ async function confirmImport() {
   setPage('work');
 }
 
+// ---------- rest timer & screen ----------
+const STALE = 5 * 60000;
+const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+let rest = null, restTimer = null, restOver = false;
+
+function setRest(next) {
+  rest = next; saveRest(rest);
+  restOver = false;
+  $('#rest-live').textContent = '';
+  clearInterval(restTimer);
+  restTimer = rest ? setInterval(drawRest, 500) : null;
+  drawRest(); syncWake();
+}
+function drawRest() {
+  if (rest && Date.now() - rest.end > STALE) return setRest(null);
+  const box = $('#rest');
+  box.hidden = !rest;
+  document.body.classList.toggle('resting', Boolean(rest));
+  if (!rest) { $('#rest-live').textContent = ''; return; }
+  const left = Math.ceil((rest.end - Date.now()) / 1000), over = left <= 0;
+  box.dataset.over = over;
+  box.setAttribute('aria-label', t('rest'));
+  box.querySelector('small').textContent = t(over ? 'rest.over' : 'rest');
+  box.querySelector('b').textContent = over ? `+${clock(Math.abs(left))}` : clock(left);
+  box.querySelector('[data-act=rest-stop]').setAttribute('aria-label', t('rest.stop'));
+  if (over !== restOver) { restOver = over; $('#rest-live').textContent = over ? t('rest.over') : ''; syncWake(); }
+}
+function addRest(seconds) {
+  const now = Date.now();
+  if (!rest || (seconds < 0 && rest.end <= now)) return;
+  setRest({...rest, end: Math.max(now, Math.max(now, rest.end) + seconds * 1000)});
+}
+
+// The screen stays on only while a session is being worked through, and only where the browser allows it.
+let wake = null, waking = false, activeUntil = 0;
+const wantsWake = () => main.dataset.page === 'work' && document.visibilityState === 'visible' && (Date.now() < activeUntil || (rest !== null && rest.end > Date.now()));
+async function syncWake() {
+  if (waking || !navigator.wakeLock?.request) return;
+  waking = true;
+  try {
+    if (wantsWake() && !wake) {
+      const lock = await navigator.wakeLock.request('screen');
+      lock.addEventListener('release', () => { if (wake === lock) wake = null; });
+      wake = lock;
+    }
+    if (!wantsWake() && wake) { const lock = wake; wake = null; await lock.release(); }
+  } catch {}
+  waking = false;
+}
+const touchSession = () => { activeUntil = Date.now() + 20 * 60000; syncWake(); };
+document.addEventListener('visibilitychange', () => { drawRest(); syncWake(); });
+setInterval(syncWake, 60000);
+
+async function tickSet(week, id, part, set) {
+  touchSession();
+  const k = keyOf(week, id);
+  let checked = false;
+  const ok = await update(d => {
+    const log = d.logs[k] ?? (d.logs[k] = {});
+    checked = toggleSet(log, part, set);
+    if (!Object.keys(log).length) delete d.logs[k];
+  }, {redraw: false});
+  if (!ok) return;
+  refreshCards({force: true});
+  const by = `${k}|${part}|${set}`;
+  if (checked && db.settings.rest) setRest({end: Date.now() + db.settings.rest * 1000, by});
+  else if (!checked && rest?.by === by) setRest(null);
+}
+
 // ---------- rating dialog ----------
+let returnTo = null;
 function openReason(week, id) {
+  returnTo = focusKey(document.activeElement);
   const log = db.logs[keyOf(week, id)] ?? {};
   modal.innerHTML = `<div class="line"><h2>${t('reason.title')}</h2><button data-act="close">${t('close')}</button></div>
     <div class="reasons">${REASONS.map(r => `<button data-act="reason" data-value="${r}" aria-pressed="${log.reason === r}">${t('reason.' + r)}</button>`).join('')}</div>
@@ -477,6 +605,7 @@ function openReason(week, id) {
 }
 
 async function rate(week, id, color) {
+  touchSession();
   const k = keyOf(week, id), same = db.logs[k]?.rating === color;
   const ok = await update(d => {
     const log = d.logs[k] ?? (d.logs[k] = {});
@@ -498,6 +627,19 @@ document.addEventListener('click', async e => {
   else if (act === 'week') update(d => { d.view.week = Number(week); }, {redraw: true});
   else if (act === 'day') update(d => { d.view.day = day; });
   else if (act === 'rate') rate(Number(week), id, color);
+  else if (act === 'set') tickSet(Number(week), id, el.dataset.part, Number(el.dataset.set));
+  else if (act === 'use-last') {
+    const input = el.closest('li').querySelector('input[data-act=weight]');
+    input.value = fmtInput(el.dataset.kg);
+    saveWeight(Number(week), id, el.dataset.part, Number(el.dataset.kg), {force: true});
+  }
+  else if (act === 'next-day') {
+    await update(d => { d.view.week = Number(week); d.view.day = day; });
+    scrollTo(0, 0); main.focus({preventScroll: true});
+  }
+  else if (act === 'rest') { const seconds = Number(value); if (!seconds) setRest(null); update(d => { d.settings.rest = seconds; }); }
+  else if (act === 'rest-add') addRest(Number(value));
+  else if (act === 'rest-stop') setRest(null);
   else if (act === 'close') modal.close();
   else if (act === 'reason') { modal.querySelectorAll('[data-act="reason"]').forEach(b => b.setAttribute('aria-pressed', String(b === el && b.getAttribute('aria-pressed') !== 'true'))); }
   else if (act === 'save-reason') {
@@ -506,6 +648,12 @@ document.addEventListener('click', async e => {
     update(d => { const log = d.logs[keyOf(Number(week), id)]; if (!log) return; if (picked) log.reason = picked; else delete log.reason; if (note) log.note = note; else delete log.note; });
   }
   else if (act === 'goto-week') { await update(d => { d.view.week = Number(week); }, {redraw: false}); openTab('work'); }
+  else if (act === 'chart-col') {
+    // A tap anywhere in the column opens the point closest to the finger.
+    const gap = point => { const box = point.querySelector('circle').getBoundingClientRect(); return Math.abs(box.top + box.height / 2 - e.clientY); };
+    const points = [...el.ownerSVGElement.querySelectorAll(`.pt[data-week="${Number(week)}"]`)];
+    points.sort((a, b) => gap(a) - gap(b))[0]?.dispatchEvent(new MouseEvent('click', {bubbles: true}));
+  }
   else if (act === 'goto') {
     const target = el.dataset.day ? {key: el.dataset.day} : db.program.days.find(d => d.sessions.some(s => s.slot === el.dataset.slot || s.items.some(i => i.slot === el.dataset.slot)));
     await update(d => { d.view.week = Number(week); if (target) d.view.day = target.key; }, {redraw: false});
@@ -568,7 +716,7 @@ document.addEventListener('click', async e => {
     a.href = URL.createObjectURL(new Blob([JSON.stringify(raw)], {type: 'application/json'}));
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   }
-  else if (act === 'reset') { if (confirm(t('confirm.reset'))) { await update(d => { d.plans.length = 0; d.activeId = null; }, {redraw: false}); setPage('home'); } }
+  else if (act === 'reset') { if (confirm(t('confirm.reset'))) { await update(d => { d.plans.length = 0; d.activeId = null; }, {redraw: false}); setRest(null); setPage('home'); } }
   else if (act === 'confirm-import') confirmImport();
   else if (act === 'cancel-import') { pending = null; history.back(); }
 });
@@ -579,20 +727,23 @@ document.addEventListener('keydown', e => {
   if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); el.dispatchEvent(new MouseEvent('click', {bubbles: true})); }
 });
 
+function saveWeight(week, id, part, kg, options) {
+  touchSession();
+  update(d => {
+    const k = keyOf(week, id), log = d.logs[k] ?? (d.logs[k] = {});
+    log.weights = {...log.weights};
+    if (kg == null) delete log.weights[part]; else log.weights[part] = kg;
+    if (!Object.keys(log.weights).length) delete log.weights;
+    if (!Object.keys(log).length) delete d.logs[k];
+  }, {redraw: false}).then(ok => ok && refreshCards(options));
+}
+
 document.addEventListener('change', e => {
   const el = e.target.closest('[data-act]');
   if (!el) return;
   const {act, week, id, part, lift} = el.dataset;
-  if (act === 'weight') {
-    const kg = parseKg(el.value);
-    update(d => {
-      const k = keyOf(Number(week), id), log = d.logs[k] ?? (d.logs[k] = {});
-      log.weights = {...log.weights};
-      if (kg == null) delete log.weights[part]; else log.weights[part] = kg;
-      if (!Object.keys(log.weights).length) delete log.weights;
-      if (!Object.keys(log).length) delete d.logs[k];
-    }, {redraw: false}).then(ok => ok && refreshCards());
-  } else if (act === 'max') {
+  if (act === 'weight') saveWeight(Number(week), id, part, parseKg(el.value));
+  else if (act === 'max') {
     const kg = parseKg(el.value);
     update(d => { d.maxes = {...d.maxes}; if (kg) d.maxes[lift] = {kg, source: 'manual', date: new Date().toISOString().slice(0, 10)}; else delete d.maxes[lift]; });
   } else if (act === 'step') {
@@ -600,6 +751,8 @@ document.addEventListener('change', e => {
     if (step) update(d => { d.settings.step = step; });
   }
 });
+
+modal.addEventListener('close', () => { const key = returnTo; returnTo = null; refocus(key); });
 
 $('#file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) readSheet(f); };
 $('#backup').onchange = async e => {
@@ -610,6 +763,7 @@ $('#backup').onchange = async e => {
     if (raw.plans.length && !confirm(t('confirm.restore'))) return;
     if (!(await replaceArchive(data))) return;
     setLang(db.settings.lang ?? getLang());
+    setRest(null);
     setPage(raw.activeId ? 'work' : 'home');
   } catch { toast(t('err.backup')); }
 };
@@ -624,3 +778,5 @@ page = history.state?.page ?? (raw.activeId ? 'work' : 'home');
 if (!history.state) history.replaceState({page}, '');
 if (page === 'review') page = raw.activeId ? 'work' : 'home';
 render();
+const stored = loadRest();
+if (stored) setRest(stored);

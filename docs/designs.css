@@ -17,7 +17,7 @@ header{flex-wrap:wrap}header .tools{margin-left:auto}
   --sheen:linear-gradient(150deg,#ffffff14,#ffffff05 42%,#ffffff00 70%,#ffffff0d);
 }
 :root[data-design=glass][data-mode=light]{
-  --surface:#ffffff8c;--edge:#ffffffe0;--line:#0e223017;--muted:#425a6b;
+  --surface:#ffffff8c;--edge:#ffffffe0;--line:#0e223017;--muted:#33495a;
   --shadow:0 1px 2px #0e22300f,0 12px 30px -12px #0e22302e,inset 0 1px 0 #ffffffe6,inset 0 -1px 0 #ffffff59;
   --sheen:linear-gradient(150deg,#ffffff80,#ffffff14 42%,#ffffff00 70%,#ffffff33);
 }
@@ -32,13 +32,28 @@ header{flex-wrap:wrap}header .tools{margin-left:auto}
 [data-design=glass] :is(section,details){border-radius:24px;-webkit-backdrop-filter:none;backdrop-filter:none}
 [data-design=glass] :is(input,textarea,.primary,.chips button,.ghost){border-radius:16px}
 [data-design=glass] .primary{background-image:linear-gradient(to bottom,#ffffff38,#ffffff00 55%);box-shadow:0 10px 22px -12px var(--accent),inset 0 1px 0 #ffffff66}
+/* White highlights would wash out the white label on the accent in light mode. */
+[data-design=glass][data-mode=light] .chips [aria-selected=true]{background-image:linear-gradient(160deg,#ffffff14,#ffffff00 60%)}
+[data-design=glass][data-mode=light] .primary{background-image:linear-gradient(to bottom,#ffffff14,#ffffff00 55%)}
 [data-design=glass] section.hero{background-image:radial-gradient(120% 80% at 100% 0,hsl(var(--h) 90% 55% / .3),transparent 65%),var(--sheen)}
 [data-design=glass] nav{
-  border-radius:40px;background:var(--solid);background:color-mix(in srgb,var(--solid) 62%,transparent);
+  border-radius:40px;background:var(--solid);
   box-shadow:0 12px 36px -8px #0007,inset 0 1px 0 var(--edge);-webkit-backdrop-filter:blur(24px) saturate(190%);backdrop-filter:blur(24px) saturate(190%);
 }
 [data-design=glass] nav button{border-radius:30px}
-[data-design=glass] dialog{border-radius:26px;background:var(--solid);background:color-mix(in srgb,var(--solid) 80%,transparent);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%)}
+/* Content panels are more solid than controls, so text stays readable over the colour fields. */
+[data-design=glass] :is(section,details){background-color:#13222ec4}
+[data-design=glass][data-mode=light] :is(section,details){background-color:#ffffffc7}
+[data-design=glass] section.loads-card{background-color:var(--solid)}
+[data-design=glass] #rest{background:var(--solid);-webkit-backdrop-filter:blur(24px) saturate(190%);backdrop-filter:blur(24px) saturate(190%)}
+[data-design=glass] dialog{border-radius:26px;background:var(--solid);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%)}
+
+/* color-mix() next to var() is only rejected at computed time, so it cannot rely on a plain fallback line. */
+@supports (background:color-mix(in srgb,red 50%,transparent)){
+  [data-design=glass] nav{background:color-mix(in srgb,var(--solid) 84%,transparent)}
+  [data-design=glass] dialog{background:color-mix(in srgb,var(--solid) 80%,transparent)}
+  [data-design=glass] #rest{background:color-mix(in srgb,var(--solid) 78%,transparent)}
+}
 
 /* Minimal: flat neutral surfaces, hairlines, accent only where it carries meaning. */
 :root[data-design=minimal]{
@@ -53,8 +68,13 @@ header{flex-wrap:wrap}header .tools{margin-left:auto}
 [data-design=minimal] :is(input,textarea,.primary,.ghost,.chips button,.actions button,.manage button,.reasons button,#mode,#lang,#design,#toast,.modes){border-radius:8px}
 [data-design=minimal] :is(#lang button,#design button,.modes button){border-radius:6px}
 [data-design=minimal] h1,[data-design=minimal] h2,[data-design=minimal] strong{font-weight:650}
-[data-design=minimal] :is(#lang [aria-pressed=true],#design [aria-pressed=true],.chips [aria-selected=true],.reasons [aria-pressed=true],.badge){background:var(--ink);color:var(--bg)}
-[data-design=minimal] .primary{background:var(--ink);color:var(--bg)!important}
+[data-design=minimal] :is(#lang [aria-pressed=true],#design [aria-pressed=true],.chips [aria-selected=true],.reasons [aria-pressed=true],.set[aria-pressed=true],.badge){background:var(--ink);color:var(--bg)}
+/* Accent is left to the primary action and to data: weights, charts, progress. */
+:where([data-design=minimal]) button{color:var(--ink)}
+[data-design=minimal] .primary{background:var(--accent);color:var(--accent-ink)!important}
+[data-design=minimal] :is(.chips .add,.hero>small){color:var(--ink)}
+[data-design=minimal] .set[aria-pressed=true]{border-color:var(--ink)}
+[data-design=minimal] #rest,[data-design=minimal] #rest button{border-radius:8px}
 [data-design=minimal] .modes [aria-pressed=true]{color:var(--ink);box-shadow:inset 0 0 0 1px var(--muted)}
 [data-design=minimal] nav{left:0;bottom:0;width:100%;transform:none;border-radius:0;border-width:1px 0 0;padding:4px 8px calc(4px + env(safe-area-inset-bottom))}
 [data-design=minimal] nav .selected{background:transparent;color:var(--ink);font-weight:800}
@@ -64,5 +84,6 @@ header{flex-wrap:wrap}header .tools{margin-left:auto}
 
 @media(prefers-reduced-transparency:reduce){
   :root[data-design=glass],:root[data-design=glass][data-mode=light]{--surface:var(--solid);--sheen:none}
-  [data-design=glass] :is(nav,dialog){background:var(--solid)}
+  [data-design=glass] :is(nav,dialog,#rest){background:var(--solid)}
+  [data-design=glass] :is(section,details),[data-design=glass][data-mode=light] :is(section,details){background-color:var(--solid)}
 }
