@@ -53,5 +53,5 @@ test('il campo done è facoltativo e validato', () => {
   assert.deepEqual(validate(wrap({done: {0: [0, 1]}}, {rest: 0})).plans[0].logs['1|X'].done, {0: [0, 1]});
   for (const done of [null, [], 'x', {a: [0]}, {0: 1}, {0: [-1]}, {0: [1.5]}, {0: ['0']}, {0: [1, 1]}, {0: [1000]}])
     assert.throws(() => validate(wrap({done})), /invalid-archive/, JSON.stringify(done));
-  for (const rest of [-1, 1.5, '90', 99999]) assert.throws(() => validate(wrap({}, {rest})), /invalid-archive/);
+  for (const rest of [-1, 1, 4, 1.5, '90', 3601]) assert.throws(() => validate(wrap({}, {rest})), /invalid-archive/);
 });

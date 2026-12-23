@@ -1,4 +1,5 @@
 import {validDone} from './session.js';
+import {REST_MIN, REST_MAX} from './rest.js';
 
 // Single place that touches storage. The archive is small, so it lives as one record in IndexedDB.
 const DB = 'easy-gym', STORE = 'kv', KEY = 'archive';
@@ -23,7 +24,7 @@ const run = async (mode, action) => {
 
 export const emptyArchive = () => ({
   version: 2,
-  settings: {lang: null, theme: 'system', design: 'glass', accent: 'cyan', step: 2.5, rest: 120},
+  settings: {lang: null, theme: 'system', design: 'glass', accent: 'cyan', step: 2.5, rest: 120, sound: true},
   plans: [], activeId: null
 });
 
@@ -54,7 +55,8 @@ export function validate(input) {
   const step = data.settings.step;
   if (step !== undefined && !(Number.isFinite(step) && step > 0)) fail();
   const rest = data.settings.rest;
-  if (rest !== undefined && !(Number.isInteger(rest) && rest >= 0 && rest <= 3600)) fail();
+  if (rest !== undefined && !(rest === 0 || (Number.isInteger(rest) && rest >= REST_MIN && rest <= REST_MAX))) fail();
+  if (data.settings.sound !== undefined && typeof data.settings.sound !== 'boolean') fail();
   for (const plan of data.plans) {
     if (!isObject(plan) || typeof plan.id !== 'string' || typeof plan.name !== 'string' || !['pl', 'bb'].includes(plan.kind)) fail();
     const program = plan.program;

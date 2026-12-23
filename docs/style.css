@@ -163,7 +163,9 @@ progress::-webkit-progress-bar{background:var(--line)}progress::-webkit-progress
 #rest[data-over=true]{border:2px solid var(--accent)}
 body.resting{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
 body.resting #toast{bottom:calc(150px + env(safe-area-inset-bottom))}
-.rest-settings .modes button{min-width:0;padding:8px 2px}
+.rest-settings .modes{display:grid;grid-template-columns:repeat(3,1fr)}.rest-settings .modes button{min-width:0;min-height:44px;padding:8px 2px}
+#custom-rest{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end;margin-top:10px}#custom-rest label{margin:0}#custom-rest input{text-align:right}#custom-rest .ghost{width:auto;margin:0;padding:8px 14px}
+.rest-settings .check{min-height:44px;margin:10px 0 0}
 .heat thead th:first-child{position:sticky;left:0;z-index:1;background:var(--solid)}
 .heat th:first-child{box-shadow:-4px 0 0 var(--solid),4px 0 0 var(--solid)}
 input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}

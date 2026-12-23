@@ -5,6 +5,7 @@ import {inflateRaw} from './import/inflate.js';
 import {kgFor, roundTo} from './import/calc.js';
 import {load, save, validate, emptyArchive, facade, makePlan, persisted} from './store.js';
 import {setCount, doneSets, toggleSet, sessionState, loadRest, saveRest} from './session.js';
+import {REST_PRESETS, restSeconds, unlockAudio, releaseAudio, ring, expireRest, shiftRest} from './rest.js';
 import {weeklyScores, signal, tone, reasonCounts} from './analysis.js';
 import {lineChart} from './charts.js';
 import {t, setLang, getLang, locale, tempo} from './i18n.js';
@@ -348,10 +349,32 @@ function progressView() {
     ${reasons.length ? `<section><h2>${t('p.reasons')}</h2>${reasons.map(([r, n]) => `<div class="line"><span>${t('reason.' + r)}</span><b>${n}</b></div>`).join('')}</section>` : ''}`;
 }
 
+let customRest = false, draft = null;
+function restSettings(seg) {
+  const current = db.settings.rest, custom = !REST_PRESETS.includes(current);
+  const items = REST_PRESETS.map(v => [v, v ? clock(v) : t('pr.rest.off')]);
+  const other = `<button data-act="rest-custom" aria-pressed="${custom}" aria-expanded="${custom || customRest}">${custom ? clock(current) : t('pr.rest.custom')}</button></div>`;
+  const field = (id, label, value) => `<label>${t(label)}<input id="${id}" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" enterkeyhint="done" value="${value}" placeholder="0"></label>`;
+  const form = custom || customRest || draft ? `<form id="custom-rest" novalidate>${field('rest-min', 'pr.rest.min', draft ? esc(draft.min) : custom ? Math.floor(current / 60) : '')}${field('rest-sec', 'pr.rest.sec', draft ? esc(draft.sec) : custom ? current % 60 : '')}<button class="ghost" data-act="rest-save">${t('pr.rest.set')}</button></form>` : '';
+  return `<section class="rest-settings"><h2>${t('pr.workout')}</h2><p>${t('pr.rest')}</p>${seg(items, current, 'rest').replace(/<\/div>$/, other)}${form}
+    <label class="check"><input type="checkbox" data-act="sound" ${db.settings.sound ? 'checked' : ''}>${t('pr.sound')}</label><p>${t('pr.restNote')}</p></section>`;
+}
+function saveCustomRest() {
+  const seconds = restSeconds($('#rest-min').value, $('#rest-sec').value);
+  if (seconds == null) return toast(t('pr.rest.limits'));
+  const typed = draft;
+  customRest = false; draft = null;
+  document.activeElement?.blur();
+  update(d => { d.settings.rest = seconds; }).then(ok => { if (!ok) draft = typed; });
+}
+document.addEventListener('input', e => {
+  if (e.target.closest('#custom-rest')) draft = {min: $('#rest-min').value, sec: $('#rest-sec').value};
+});
+
 function profileView() {
   const maxes = LIFTS.map(l => `<label>${t(l)}<input inputmode="decimal" data-act="max" data-lift="${l}" value="${db.maxes?.[l] ? fmtInput(db.maxes[l].kg) : ''}" placeholder="0"></label>`).join('');
   const seg = (items, current, act) => `<div class="modes">${items.map(([v, label]) => `<button data-act="${act}" data-value="${v}" aria-pressed="${current === v}">${label}</button>`).join('')}</div>`;
-  return `<section class="rest-settings"><h2>${t('pr.workout')}</h2><p>${t('pr.rest')}</p>${seg([0, 60, 90, 120, 180].map(v => [v, v ? clock(v) : t('pr.rest.off')]), db.settings.rest, 'rest')}<p>${t('pr.restNote')}</p></section>
+  return `${restSettings(seg)}
     <section><h2>${t('pr.look')}</h2><p>${t('pr.language')}</p>${seg([['it', 'Italiano'], ['en', 'English']], getLang(), 'lang')}
       <p>${t('pr.design')}</p>${seg(['glass', 'minimal'].map(v => [v, t('design.' + v)]), document.documentElement.dataset.design, 'design')}
       <p>${t('pr.theme')}</p>${seg(['system', 'light', 'dark'].map(v => [v, t('theme.' + v)]), db.settings.theme, 'theme')}
@@ -434,6 +457,7 @@ function render() {
   if (view !== 'review' && view !== 'welcome' && !db.program) view = 'home';
   const focused = main.dataset.page === view ? focusKey(document.activeElement) : null;
   main.dataset.page = view;
+  if (view !== 'profile') { customRest = false; draft = null; }
   const navShown = hasPlans && view !== 'review';
   const week = view === 'work' ? db.program.weeks.find(w => w.n === db.view.week) ?? db.program.weeks[0] : null;
   const title = {home: t('home.title'), work: week && `${t('week')} ${week.n}${week.test ? ` · ${t('test')}` : ''}`, progress: t('nav.progress'), profile: t('pr.title')}[view];
@@ -529,6 +553,7 @@ const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 let rest = null, restTimer = null, restOver = false;
 
 function setRest(next) {
+  if (rest && !next) releaseAudio();
   rest = next; saveRest(rest);
   restOver = false;
   $('#rest-live').textContent = '';
@@ -543,6 +568,13 @@ function drawRest() {
   document.body.classList.toggle('resting', Boolean(rest));
   if (!rest) { $('#rest-live').textContent = ''; return; }
   const left = Math.ceil((rest.end - Date.now()) / 1000), over = left <= 0;
+  // The flag is stored with the timer, so one rest rings once even across reloads.
+  const ended = expireRest(rest, Date.now());
+  if (ended) {
+    rest = ended.rest;
+    saveRest(rest);
+    if (ended.audible && db.settings.sound) ring();
+  }
   box.dataset.over = over;
   box.setAttribute('aria-label', t('rest'));
   box.querySelector('small').textContent = t(over ? 'rest.over' : 'rest');
@@ -551,10 +583,12 @@ function drawRest() {
   if (over !== restOver) { restOver = over; $('#rest-live').textContent = over ? t('rest.over') : ''; syncWake(); }
 }
 function addRest(seconds) {
-  const now = Date.now();
-  if (!rest || (seconds < 0 && rest.end <= now)) return;
-  setRest({...rest, end: Math.max(now, Math.max(now, rest.end) + seconds * 1000)});
+  const next = rest && shiftRest(rest, seconds, Date.now());
+  if (next) setRest(next);
 }
+const prepareSound = () => { if (db.settings.sound) unlockAudio(); };
+// After a reload or the background, any tap during a rest is enough to get the audio back.
+document.addEventListener('click', () => { if (rest) prepareSound(); }, true);
 
 // The screen stays on only while a session is being worked through, and only where the browser allows it.
 let wake = null, waking = false, activeUntil = 0;
@@ -578,6 +612,7 @@ setInterval(syncWake, 60000);
 
 async function tickSet(week, id, part, set) {
   touchSession();
+  if (db.settings.rest) prepareSound();
   const k = keyOf(week, id);
   let checked = false;
   const ok = await update(d => {
@@ -637,8 +672,11 @@ document.addEventListener('click', async e => {
     await update(d => { d.view.week = Number(week); d.view.day = day; });
     scrollTo(0, 0); main.focus({preventScroll: true});
   }
-  else if (act === 'rest') { const seconds = Number(value); if (!seconds) setRest(null); update(d => { d.settings.rest = seconds; }); }
-  else if (act === 'rest-add') addRest(Number(value));
+  else if (act === 'rest') { const seconds = Number(value); customRest = false; draft = null; if (!seconds) setRest(null); else prepareSound(); update(d => { d.settings.rest = seconds; }); }
+  else if (act === 'rest-custom') { customRest = true; render(); $('#rest-min').focus(); }
+  else if (act === 'rest-save') { e.preventDefault(); prepareSound(); saveCustomRest(); }
+  else if (act === 'sound') { if (el.checked) unlockAudio(); }
+  else if (act === 'rest-add') { prepareSound(); addRest(Number(value)); }
   else if (act === 'rest-stop') setRest(null);
   else if (act === 'close') modal.close();
   else if (act === 'reason') { modal.querySelectorAll('[data-act="reason"]').forEach(b => b.setAttribute('aria-pressed', String(b === el && b.getAttribute('aria-pressed') !== 'true'))); }
@@ -743,6 +781,13 @@ document.addEventListener('change', e => {
   if (!el) return;
   const {act, week, id, part, lift} = el.dataset;
   if (act === 'weight') saveWeight(Number(week), id, part, parseKg(el.value));
+  else if (act === 'sound') {
+    const sound = el.checked;
+    update(d => { d.settings.sound = sound; }, {redraw: false}).then(ok => {
+      if (!ok) el.checked = db.settings.sound;
+      else if (!sound) releaseAudio();
+    });
+  }
   else if (act === 'max') {
     const kg = parseKg(el.value);
     update(d => { d.maxes = {...d.maxes}; if (kg) d.maxes[lift] = {kg, source: 'manual', date: new Date().toISOString().slice(0, 10)}; else delete d.maxes[lift]; });
