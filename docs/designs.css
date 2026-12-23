@@ -1,0 +1,68 @@
+/* Selectable designs, layered over style.css (dark is the default mode there). */
+header{flex-wrap:wrap}header .tools{margin-left:auto}
+#design{display:flex;background:var(--surface);border:1px solid var(--edge);border-radius:12px;padding:2px}
+#design button{width:36px;min-height:40px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:10px;color:var(--muted)}
+#design [aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+#design svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* A ring keeps the rating stripe visible on the filled, selected week or day. */
+.chips button[aria-selected=true][data-tone]:not([data-tone=""])::after{box-shadow:0 0 0 2px var(--bg)}
+
+/* Liquid Glass: soft colour fields behind translucent panels with a specular rim.
+   Only variables and layers are changed on panels, so rating stripes and state borders stay.
+   Backdrop blur is kept for floating layers only, so long sessions stay smooth on iPhone. */
+:root[data-design=glass]{
+  --surface:#ffffff0f;--edge:#ffffff24;
+  --shadow:0 16px 36px -18px #000b,inset 0 1px 0 #ffffff29,inset 0 -1px 0 #ffffff0a;
+  --sheen:linear-gradient(150deg,#ffffff14,#ffffff05 42%,#ffffff00 70%,#ffffff0d);
+}
+:root[data-design=glass][data-mode=light]{
+  --surface:#ffffff8c;--edge:#ffffffe0;--line:#0e223017;--muted:#425a6b;
+  --shadow:0 1px 2px #0e22300f,0 12px 30px -12px #0e22302e,inset 0 1px 0 #ffffffe6,inset 0 -1px 0 #ffffff59;
+  --sheen:linear-gradient(150deg,#ffffff80,#ffffff14 42%,#ffffff00 70%,#ffffff33);
+}
+[data-design=glass][data-mode=dark] body:before{opacity:.7}
+[data-design=glass] body:before{background:
+  radial-gradient(70% 45% at 6% 2%,hsl(var(--h) 90% 48% / .4),transparent 70%),
+  radial-gradient(60% 40% at 100% 28%,hsl(225 90% 55% / .3),transparent 70%),
+  radial-gradient(75% 45% at 0 74%,hsl(calc(var(--h) + 75) 75% 50% / .22),transparent 70%),
+  radial-gradient(70% 45% at 94% 100%,hsl(var(--h) 85% 46% / .32),transparent 70%)}
+[data-design=glass] :is(section,details,.chips button){background-image:var(--sheen)}
+[data-design=glass] .chips [aria-selected=true]{background-image:linear-gradient(160deg,#ffffff59,#ffffff00 60%);box-shadow:0 6px 14px -6px var(--accent)}
+[data-design=glass] :is(section,details){border-radius:24px;-webkit-backdrop-filter:none;backdrop-filter:none}
+[data-design=glass] :is(input,textarea,.primary,.chips button,.ghost){border-radius:16px}
+[data-design=glass] .primary{background-image:linear-gradient(to bottom,#ffffff38,#ffffff00 55%);box-shadow:0 10px 22px -12px var(--accent),inset 0 1px 0 #ffffff66}
+[data-design=glass] section.hero{background-image:radial-gradient(120% 80% at 100% 0,hsl(var(--h) 90% 55% / .3),transparent 65%),var(--sheen)}
+[data-design=glass] nav{
+  border-radius:40px;background:var(--solid);background:color-mix(in srgb,var(--solid) 62%,transparent);
+  box-shadow:0 12px 36px -8px #0007,inset 0 1px 0 var(--edge);-webkit-backdrop-filter:blur(24px) saturate(190%);backdrop-filter:blur(24px) saturate(190%);
+}
+[data-design=glass] nav button{border-radius:30px}
+[data-design=glass] dialog{border-radius:26px;background:var(--solid);background:color-mix(in srgb,var(--solid) 80%,transparent);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%)}
+
+/* Minimal: flat neutral surfaces, hairlines, accent only where it carries meaning. */
+:root[data-design=minimal]{
+  --bg:#0e0e10;--ink:#f4f4f5;--muted:#a1a1aa;--surface:#161618;--solid:#161618;--edge:#2a2a2e;--line:#2a2a2e;--shadow:0 0 #0000;
+}
+:root[data-design=minimal][data-mode=light]{
+  --bg:#fafafa;--ink:#18181b;--muted:#63636b;--surface:#fff;--solid:#fff;--edge:#e4e4e7;--line:#e4e4e7;
+}
+[data-design=minimal] body:before{content:none}
+[data-design=minimal] *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+[data-design=minimal] :is(section,details,dialog){border-radius:10px}
+[data-design=minimal] :is(input,textarea,.primary,.ghost,.chips button,.actions button,.manage button,.reasons button,#mode,#lang,#design,#toast,.modes){border-radius:8px}
+[data-design=minimal] :is(#lang button,#design button,.modes button){border-radius:6px}
+[data-design=minimal] h1,[data-design=minimal] h2,[data-design=minimal] strong{font-weight:650}
+[data-design=minimal] :is(#lang [aria-pressed=true],#design [aria-pressed=true],.chips [aria-selected=true],.reasons [aria-pressed=true],.badge){background:var(--ink);color:var(--bg)}
+[data-design=minimal] .primary{background:var(--ink);color:var(--bg)!important}
+[data-design=minimal] .modes [aria-pressed=true]{color:var(--ink);box-shadow:inset 0 0 0 1px var(--muted)}
+[data-design=minimal] nav{left:0;bottom:0;width:100%;transform:none;border-radius:0;border-width:1px 0 0;padding:4px 8px calc(4px + env(safe-area-inset-bottom))}
+[data-design=minimal] nav .selected{background:transparent;color:var(--ink);font-weight:800}
+[data-design=minimal] .bar i{border-radius:2px 2px 0 0}
+
+[data-design] details.data{background:none;border:0;box-shadow:none;padding:0;margin-bottom:0}
+
+@media(prefers-reduced-transparency:reduce){
+  :root[data-design=glass],:root[data-design=glass][data-mode=light]{--surface:var(--solid);--sheen:none}
+  [data-design=glass] :is(nav,dialog){background:var(--solid)}
+}

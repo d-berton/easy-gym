@@ -13,6 +13,7 @@ test('a v1 archive becomes a v2 archive with one active plan', () => {
   assert.equal(v2.plans[0].logs['1|SQUAT 1'].rating, 'green');
   assert.equal(v2.plans[0].createdAt, '2026-01-02T00:00:00.000Z');
   assert.equal(v2.settings.accent, 'cyan');
+  assert.equal(v2.settings.design, 'glass');
 });
 
 test('an empty v1 archive has no plans', () => {

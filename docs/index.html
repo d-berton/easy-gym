@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it">
+<html lang="it" data-design="glass">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#070d14">
@@ -12,9 +12,13 @@
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="designs.css">
 <header>
   <strong><img src="icon-192.png" width="28" height="28" alt="">Easy Gym</strong>
   <div class="tools"><button id="mode" data-act="mode"></button>
+  <div id="design" role="group" aria-label="Design">
+    <button data-act="design" data-value="glass"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s7 7.2 7 11.5a7 7 0 0 1-14 0C5 10.2 12 3 12 3Z"/><path d="M8.5 14.5a3.5 3.5 0 0 0 3 3.5"/></svg></button><button data-act="design" data-value="minimal"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 10h16"/></svg></button>
+  </div>
   <div id="lang" role="group" aria-label="Lingua / Language">
     <button data-value="it" aria-label="Italiano">IT</button><button data-value="en" aria-label="English">EN</button>
   </div></div>

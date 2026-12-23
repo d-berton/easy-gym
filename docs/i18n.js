@@ -55,6 +55,7 @@ const D = {
   'p.weekly': ['Punteggio per settimana', 'Weekly score'], 'p.reasons': ['Motivi dei gialli', 'Reasons for yellow'],
   'p.counts': ['{g} ottimi · {y} con problemi · {r} saltati o falliti', '{g} great · {y} with issues · {r} skipped or failed'], 'p.empty': ['Valuta gli allenamenti per vedere l\'andamento.', 'Rate your workouts to see the trend.'],
   'pr.title': ['Profilo', 'Profile'], 'pr.look': ['Aspetto', 'Appearance'], 'pr.language': ['Lingua', 'Language'], 'pr.theme': ['Tema', 'Theme'],
+  'pr.design': ['Design', 'Design'], 'design.glass': ['Liquid Glass', 'Liquid Glass'], 'design.minimal': ['Minimale', 'Minimal'],
   'theme.system': ['Sistema', 'System'], 'theme.light': ['Chiaro', 'Light'], 'theme.dark': ['Scuro', 'Dark'],
   'pr.accent': ['Colore', 'Accent colour'], 'accent.cyan': ['Ciano', 'Cyan'], 'accent.blue': ['Blu', 'Blue'], 'accent.violet': ['Viola', 'Violet'],
   'accent.pink': ['Rosa', 'Pink'], 'accent.orange': ['Arancio', 'Orange'], 'accent.teal': ['Turchese', 'Teal'],

@@ -82,15 +82,24 @@ function toast(message) {
 }
 
 // ---------- look & language ----------
+const BROWSER_COLORS = {glass: ['#e9f1f5', '#070d14'], minimal: ['#fafafa', '#0e0e10']};
 function applyLook() {
   const mode = db.settings.theme;
   const dark = mode === 'dark' || (mode === 'system' && systemDark.matches);
+  const design = db.settings.design === 'minimal' ? 'minimal' : 'glass';
   document.documentElement.dataset.mode = dark ? 'dark' : 'light';
-  $('meta[name="theme-color"]').content = dark ? '#070d14' : '#e9f1f5';
+  document.documentElement.dataset.design = design;
+  $('meta[name="theme-color"]').content = BROWSER_COLORS[design][+dark];
   document.documentElement.style.setProperty('--h', ACCENTS[db.settings.accent] ?? ACCENTS.cyan);
   const toggle = $('#mode');
   toggle.setAttribute('aria-label', t(dark ? 'mode.toLight' : 'mode.toDark'));
   toggle.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${dark ? SUN : MOON}"/></svg>`;
+  document.querySelectorAll('#design button').forEach(b => {
+    const name = t('design.' + b.dataset.value);
+    b.setAttribute('aria-label', name);
+    b.title = name;
+    b.setAttribute('aria-pressed', String(b.dataset.value === design));
+  });
 }
 systemDark.addEventListener('change', () => { applyLook(); });
 
@@ -298,6 +307,7 @@ function profileView() {
   const seg = (items, current, act) => `<div class="modes">${items.map(([v, label]) => `<button data-act="${act}" data-value="${v}" aria-pressed="${current === v}">${label}</button>`).join('')}</div>`;
   return `<h1>${t('pr.title')}</h1>
     <section><h2>${t('pr.look')}</h2><p>${t('pr.language')}</p>${seg([['it', 'Italiano'], ['en', 'English']], getLang(), 'lang')}
+      <p>${t('pr.design')}</p>${seg(['glass', 'minimal'].map(v => [v, t('design.' + v)]), document.documentElement.dataset.design, 'design')}
       <p>${t('pr.theme')}</p>${seg(['system', 'light', 'dark'].map(v => [v, t('theme.' + v)]), db.settings.theme, 'theme')}
       <p>${t('pr.accent')}</p><div class="swatches">${Object.entries(ACCENTS).map(([k, h]) => `<button data-act="accent" data-value="${k}" style="--tone:${h}" aria-label="${esc(t('accent.' + k))}" title="${esc(t('accent.' + k))}" aria-pressed="${(db.settings.accent ?? 'cyan') === k}">${(db.settings.accent ?? 'cyan') === k ? '✓' : ''}</button>`).join('')}</div></section>
     ${isBb() ? '' : `<section><h2>${t('pr.maxes')}</h2><div class="fields">${maxes}</div>
@@ -504,6 +514,7 @@ document.addEventListener('click', async e => {
   else if (act === 'use-max') { const kg = Number(el.dataset.kg); update(d => { d.maxes[lift] = {kg, source: 'test', date: new Date().toISOString().slice(0, 10)}; }).then(() => toast(t('test.used'))); }
   else if (act === 'lang') { setLang(value); update(d => { d.settings.lang = value; }); }
   else if (act === 'theme') update(d => { d.settings.theme = value; });
+  else if (act === 'design') update(d => { d.settings.design = value; });
   else if (act === 'add-week') {
     const last = db.program.weeks.at(-1).n, n = last + 1;
     const ok = await update(d => {
