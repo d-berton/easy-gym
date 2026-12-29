@@ -1,4 +1,4 @@
-const version = 'easy-gym-v10';
+const version = 'easy-gym-v11';
 const files = ['./', 'index.html', 'style.css', 'designs.css', 'app.js', 'analysis.js', 'session.js', 'rest.js', 'charts.js', 'store.js', 'i18n.js', 'import/xml.js', 'import/zip.js', 'import/extract-docx.js', 'import/structure.js', 'import/structure-bb.js', 'import/notation.js', 'import/calc.js', 'import/inflate.js', 'manrope.woff2', 'icon-192.png', 'icon-512.png', 'easy-gym.webmanifest'];
 self.oninstall = e => { self.skipWaiting(); e.waitUntil(caches.open(version).then(c => c.addAll(files.map(f => new Request(f, {cache: 'reload'}))))); };
 self.onactivate = e => e.waitUntil((async () => {

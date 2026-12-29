@@ -474,7 +474,28 @@ function render() {
   drawRest(); syncWake();
   const chips = $('.chips.weeks'), selected = chips?.querySelector('[aria-selected="true"]');
   if (selected) chips.scrollLeft = selected.offsetLeft - (chips.clientWidth - selected.offsetWidth) / 2;
+  markFades();
 }
+
+// Fades only the side of a horizontal scroller that still hides content. The mask is set inline and not
+// through custom properties, which would restyle every cell of the loads table.
+function markFade(el) {
+  const max = el.scrollWidth - el.clientWidth;
+  const left = el.scrollLeft > 1, right = el.scrollLeft < max - 1;
+  let mask = '';
+  if (left || right) {
+    // The sticky first column of a table stays fully visible.
+    const corner = el.querySelector('thead th'), start = corner ? Math.round(corner.getBoundingClientRect().right - el.getBoundingClientRect().left) + 4 : 0;
+    const head = left ? `#000 ${start}px,transparent ${start}px,#000 ${start + 24}px` : '#000 0';
+    mask = `linear-gradient(to right,${left && !start ? 'transparent,#000 24px' : head},${right ? '#000 calc(100% - 24px),transparent' : '#000 100%'})`;
+  }
+  if (el.dataset.mask === mask) return;
+  el.dataset.mask = mask;
+  el.style.webkitMaskImage = el.style.maskImage = mask;
+}
+const markFades = () => document.querySelectorAll('.chips, .grid-scroll').forEach(markFade);
+document.addEventListener('scroll', e => { if (e.target.matches?.('.chips, .grid-scroll')) markFade(e.target); }, {capture: true, passive: true});
+addEventListener('resize', markFades);
 
 const setLangButtons = () => document.querySelectorAll('#lang button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.value === getLang())));
 async function refreshStatus() {
@@ -622,6 +643,7 @@ async function tickSet(week, id, part, set) {
   }, {redraw: false});
   if (!ok) return;
   refreshCards({force: true});
+  main.querySelector(`.set[data-week="${week}"][data-id="${CSS.escape(id)}"][data-part="${part}"][data-set="${set}"]`)?.classList.add('pop');
   const by = `${k}|${part}|${set}`;
   if (checked && db.settings.rest) setRest({end: Date.now() + db.settings.rest * 1000, by});
   else if (!checked && rest?.by === by) setRest(null);

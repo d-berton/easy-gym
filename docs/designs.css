@@ -12,14 +12,14 @@ header{flex-wrap:wrap}header .tools{margin-left:auto}
    Only variables and layers are changed on panels, so rating stripes and state borders stay.
    Backdrop blur is kept for floating layers only, so long sessions stay smooth on iPhone. */
 :root[data-design=glass]{
-  --surface:#ffffff0f;--edge:#ffffff24;
-  --shadow:0 16px 36px -18px #000b,inset 0 1px 0 #ffffff29,inset 0 -1px 0 #ffffff0a;
-  --sheen:linear-gradient(150deg,#ffffff14,#ffffff05 42%,#ffffff00 70%,#ffffff0d);
+  --surface:oklch(100% 0 0 / 0.059);--edge:oklch(100% 0 0 / 0.141);--field:oklch(100% 0 0 / 0.42);
+  --shadow:inset 0 1px 0 oklch(100% 0 0 / 0.161),inset 0 -1px 0 oklch(100% 0 0 / 0.039);
+  --sheen:linear-gradient(150deg,oklch(100% 0 0 / 0.078),oklch(100% 0 0 / 0.02) 42%,oklch(100% 0 0 / 0) 70%,oklch(100% 0 0 / 0.051));
 }
 :root[data-design=glass][data-mode=light]{
-  --surface:#ffffff8c;--edge:#ffffffe0;--line:#0e223017;--muted:#33495a;
-  --shadow:0 1px 2px #0e22300f,0 12px 30px -12px #0e22302e,inset 0 1px 0 #ffffffe6,inset 0 -1px 0 #ffffff59;
-  --sheen:linear-gradient(150deg,#ffffff80,#ffffff14 42%,#ffffff00 70%,#ffffff33);
+  --surface:oklch(100% 0 0 / 0.549);--edge:oklch(100% 0 0 / 0.878);--field:oklch(24.26% 0.0374 241.1 / 0.569);--line:oklch(24.26% 0.0374 241.1 / 0.09);--muted:oklch(39.44% 0.0398 242.2);
+  --shadow:0 1px 2px oklch(24.26% 0.0374 241.1 / 0.059),0 12px 30px -12px oklch(24.26% 0.0374 241.1 / 0.18),inset 0 1px 0 oklch(100% 0 0 / 0.902),inset 0 -1px 0 oklch(100% 0 0 / 0.349);
+  --sheen:linear-gradient(150deg,oklch(100% 0 0 / 0.502),oklch(100% 0 0 / 0.078) 42%,oklch(100% 0 0 / 0) 70%,oklch(100% 0 0 / 0.2));
 }
 [data-design=glass][data-mode=dark] body:before{opacity:.7}
 [data-design=glass] body:before{background:
@@ -28,22 +28,22 @@ header{flex-wrap:wrap}header .tools{margin-left:auto}
   radial-gradient(75% 45% at 0 74%,hsl(calc(var(--h) + 75) 75% 50% / .22),transparent 70%),
   radial-gradient(70% 45% at 94% 100%,hsl(var(--h) 85% 46% / .32),transparent 70%)}
 [data-design=glass] :is(section,details,.chips button){background-image:var(--sheen)}
-[data-design=glass] .chips [aria-selected=true]{background-image:linear-gradient(160deg,#ffffff59,#ffffff00 60%);box-shadow:0 6px 14px -6px var(--accent)}
+[data-design=glass] .chips [aria-selected=true]{background-image:linear-gradient(160deg,oklch(100% 0 0 / 0.349),oklch(100% 0 0 / 0) 60%);box-shadow:0 6px 14px -6px var(--accent)}
 [data-design=glass] :is(section,details){border-radius:24px;-webkit-backdrop-filter:none;backdrop-filter:none}
 [data-design=glass] :is(input,textarea,.primary,.chips button,.ghost){border-radius:16px}
-[data-design=glass] .primary{background-image:linear-gradient(to bottom,#ffffff38,#ffffff00 55%);box-shadow:0 10px 22px -12px var(--accent),inset 0 1px 0 #ffffff66}
+[data-design=glass] .primary{background-image:linear-gradient(to bottom,oklch(100% 0 0 / 0.22),oklch(100% 0 0 / 0) 55%);box-shadow:0 10px 22px -12px var(--accent),inset 0 1px 0 oklch(100% 0 0 / 0.4)}
 /* White highlights would wash out the white label on the accent in light mode. */
-[data-design=glass][data-mode=light] .chips [aria-selected=true]{background-image:linear-gradient(160deg,#ffffff14,#ffffff00 60%)}
-[data-design=glass][data-mode=light] .primary{background-image:linear-gradient(to bottom,#ffffff14,#ffffff00 55%)}
+[data-design=glass][data-mode=light] .chips [aria-selected=true]{background-image:linear-gradient(160deg,oklch(100% 0 0 / 0.078),oklch(100% 0 0 / 0) 60%)}
+[data-design=glass][data-mode=light] .primary{background-image:linear-gradient(to bottom,oklch(100% 0 0 / 0.078),oklch(100% 0 0 / 0) 55%)}
 [data-design=glass] section.hero{background-image:radial-gradient(120% 80% at 100% 0,hsl(var(--h) 90% 55% / .3),transparent 65%),var(--sheen)}
 [data-design=glass] nav{
   border-radius:40px;background:var(--solid);
-  box-shadow:0 12px 36px -8px #0007,inset 0 1px 0 var(--edge);-webkit-backdrop-filter:blur(24px) saturate(190%);backdrop-filter:blur(24px) saturate(190%);
+  box-shadow:0 12px 36px -8px oklch(0% 0 0 / 0.467),inset 0 1px 0 var(--edge);-webkit-backdrop-filter:blur(24px) saturate(190%);backdrop-filter:blur(24px) saturate(190%);
 }
 [data-design=glass] nav button{border-radius:30px}
 /* Content panels are more solid than controls, so text stays readable over the colour fields. */
-[data-design=glass] :is(section,details){background-color:#13222ec4}
-[data-design=glass][data-mode=light] :is(section,details){background-color:#ffffffc7}
+[data-design=glass] :is(section,details){background-color:oklch(24.45% 0.0309 243.6 / 0.769)}
+[data-design=glass][data-mode=light] :is(section,details){background-color:oklch(100% 0 0 / 0.78)}
 [data-design=glass] section.loads-card{background-color:var(--solid)}
 [data-design=glass] #rest{background:var(--solid);-webkit-backdrop-filter:blur(24px) saturate(190%);backdrop-filter:blur(24px) saturate(190%)}
 [data-design=glass] dialog{border-radius:26px;background:var(--solid);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%)}
@@ -57,10 +57,10 @@ header{flex-wrap:wrap}header .tools{margin-left:auto}
 
 /* Minimal: flat neutral surfaces, hairlines, accent only where it carries meaning. */
 :root[data-design=minimal]{
-  --bg:#0e0e10;--ink:#f4f4f5;--muted:#a1a1aa;--surface:#161618;--solid:#161618;--edge:#2a2a2e;--line:#2a2a2e;--shadow:0 0 #0000;
+  --bg:oklch(16.47% 0.0042 285.9);--ink:oklch(96.74% 0.0013 286.4);--muted:oklch(71.18% 0.0129 286.1);--surface:oklch(20.11% 0.0039 286);--solid:oklch(20.11% 0.0039 286);--edge:oklch(100% 0 0 / 0.09);--line:oklch(100% 0 0 / 0.09);--field:oklch(100% 0 0 / 0.4);--shadow:0 0 oklch(0% 0 0 / 0);
 }
 :root[data-design=minimal][data-mode=light]{
-  --bg:#fafafa;--ink:#18181b;--muted:#63636b;--surface:#fff;--solid:#fff;--edge:#e4e4e7;--line:#e4e4e7;
+  --bg:oklch(98.51% 0 0);--ink:oklch(21.03% 0.0059 285.9);--muted:oklch(50.25% 0.0126 285.9);--surface:oklch(100% 0 0);--solid:oklch(100% 0 0);--edge:oklch(21.03% 0.0059 285.9 / 0.1);--line:oklch(21.03% 0.0059 285.9 / 0.1);--field:oklch(21.03% 0.0059 285.9 / 0.522);
 }
 [data-design=minimal] body:before{content:none}
 [data-design=minimal] *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
@@ -87,3 +87,32 @@ header{flex-wrap:wrap}header .tools{margin-left:auto}
   [data-design=glass] :is(nav,dialog,#rest){background:var(--solid)}
   [data-design=glass] :is(section,details),[data-design=glass][data-mode=light] :is(section,details){background-color:var(--solid)}
 }
+
+/* Nested corners: inner radius = outer radius - padding, never below a small minimum. */
+.modes{--r-seg:14px;--p-seg:4px}#lang,#design{--r-seg:12px;--p-seg:2px}
+.modes,#lang,#design{border-radius:var(--r-seg);padding:var(--p-seg)}
+.modes button,#lang button,#design button{border-radius:max(4px,calc(var(--r-seg) - var(--p-seg)))}
+[data-design=minimal] :is(.modes,#lang,#design){--r-seg:8px;border-radius:var(--r-seg)}
+[data-design=minimal] :is(.modes,#lang,#design) button{border-radius:max(4px,calc(var(--r-seg) - var(--p-seg)))}
+[data-design=glass] nav button{border-radius:calc(40px - 6px)}
+[data-design=glass] section :is(input,textarea,.primary,.ghost){border-radius:max(var(--r-min),calc(24px - 16px))}
+[data-design=minimal] #rest button{border-radius:4px}
+
+/* Buttons never wrap and keep a 44px target. */
+button{white-space:nowrap}
+#lang button,#design button,.modes button{min-height:44px;min-width:44px}
+#mode{width:44px;height:44px;min-height:44px}
+.swatches{flex-wrap:wrap}.swatches button{flex:0 0 44px;height:44px;min-height:44px}
+.reasons button{padding-inline:4px}
+.ghost.last+.delta,main button+small{margin-top:8px}
+@media(max-width:359px){#lang button{padding-inline:6px}header .tools{gap:4px}}
+
+/* Icon stroke follows the weight of the text next to it. */
+#design svg{stroke-width:2}
+[data-design=minimal] nav .selected svg{stroke-width:2.3}
+
+/* Dark mode gets depth from lighter surfaces, not from drop shadows. */
+[data-design=glass][data-mode=dark] nav{box-shadow:inset 0 1px 0 var(--edge)}
+
+@media(prefers-reduced-motion:no-preference){.pop{animation:pop .18s ease-out}}
+@keyframes pop{from{opacity:.3;transform:scale(.85)}to{opacity:1;transform:none}}
